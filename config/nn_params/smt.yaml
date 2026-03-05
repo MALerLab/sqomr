@@ -1,0 +1,7 @@
+defaults:
+  - encoder_params: smt
+  - decoder_params: smt
+
+model_type: 'smt'
+
+dropout_shared: 0.1

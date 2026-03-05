@@ -1,0 +1,15 @@
+name: ZeusEncoder
+model_dim: 256
+num_layer: null # not used
+num_head: null # not used
+pos_enc_length: null # not used
+pos_enc_type: null # not used
+pos_enc_nd: null # not used
+
+cnn_stack:
+  conv_layer_name: TFConv2dOpt
+  cnn_ch: 32
+  cnn_stages: 4
+  cnn_blocks: 2
+  input_height: 256
+  timestep_width: 16
