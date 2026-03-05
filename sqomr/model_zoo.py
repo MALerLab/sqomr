@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from . import nn
+from . import nn as omr_nn
 
 
 class OMRModel(nn.Module):
@@ -25,7 +25,11 @@ class OMRModel(nn.Module):
     encoder_params = model_params.encoder_params
     decoder_params = model_params.decoder_params
     
-    encoder_class = getattr(nn, encoder_params.name, nn.encoders.ZeusEncoder)
+    encoder_class = getattr(
+      omr_nn.encoders, 
+      encoder_params.name, 
+      omr_nn.encoders.ZeusEncoder
+    )
     self.encoder = encoder_class(
       dim=encoder_params.model_dim,
       enc_depth=encoder_params.num_layer,
@@ -43,15 +47,20 @@ class OMRModel(nn.Module):
       **kwargs,
     )
 
-    decoder_class = getattr(nn, decoder_params.name, nn.ZeusDecoder)
+    decoder_class = getattr(
+      omr_nn.decoders, 
+      decoder_params.name, 
+      omr_nn.decoders.ZeusDecoder
+    )
     self.decoder = decoder_class(
       dim=decoder_params.model_dim,
       depth=decoder_params.num_layer,
       heads=decoder_params.num_head,
       dropout=model_params.dropout_shared,
-      pos_emb_type=decoder_params.pos_emb_type,
+      pos_enc_type=decoder_params.pos_enc_type,
       vocab=vocab,
       max_length=max_length,
+      decoder_params=decoder_params,
       **kwargs,
     )
 

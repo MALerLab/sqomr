@@ -142,17 +142,19 @@ class SMTPosEncoding2D(nn.Module):
   
   
   def _prepare_emb(self):
-    pos_enc = torch.zeros((self.h_max, self.w_max, self.emb_dim), requires_grad=False)
+    pos_enc = torch.zeros((self.emb_dim, self.h_max, self.w_max), requires_grad=False)
     
     div = torch.exp(
       -torch.arange(0., self.emb_dim // 2, 2) / self.emb_dim * torch.log(torch.tensor(1e+4))
     ).unsqueeze(1)
     w_pos = torch.arange(0., self.w_max) * div
     h_pos = torch.arange(0., self.h_max) * div
-    pos_enc[...,:self.emb_dim//2:2] = torch.sin(h_pos).unsqueeze(2).repeat(1, 1, self.w_max)
-    pos_enc[...,1:self.emb_dim//2:2] = torch.cos(h_pos).unsqueeze(2).repeat(1, 1, self.w_max)
-    pos_enc[...,self.emb_dim//2::2] = torch.sin(w_pos).unsqueeze(1).repeat(1, self.h_max, 1)
-    pos_enc[...,self.emb_dim//2+1::2] = torch.cos(w_pos).unsqueeze(1).repeat(1, self.h_max, 1)
+    pos_enc[:self.emb_dim//2:2] = torch.sin(h_pos).unsqueeze(2).repeat(1, 1, self.w_max)
+    pos_enc[1:self.emb_dim//2:2] = torch.cos(h_pos).unsqueeze(2).repeat(1, 1, self.w_max)
+    pos_enc[self.emb_dim//2::2] = torch.sin(w_pos).unsqueeze(1).repeat(1, self.h_max, 1)
+    pos_enc[self.emb_dim//2+1::2] = torch.cos(w_pos).unsqueeze(1).repeat(1, self.h_max, 1)
+    
+    pos_enc = pos_enc.permute(1, 2, 0) # (h_max, w_max, emb_dim)
     
     return pos_enc
   

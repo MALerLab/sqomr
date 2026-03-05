@@ -226,13 +226,13 @@ class KERNVocab(LMXVocab):
       'bekrn': BEKERN
       'ekrn': EKERN
     """
-    self.kern_type = variant
-    
     super().__init__(
       entire_strs=entire_strs, 
       vocab_txt_fn=vocab_txt_fn, 
       num_special_tokens=num_special_tokens,
     )
+    
+    self.kern_type = variant
   
   
   @staticmethod
@@ -243,7 +243,7 @@ class KERNVocab(LMXVocab):
     lines = [
       l
       for l in lines
-      if l[:3] != '!!!'
+      if l[0:1] != '!'
     ]
     
     kern_str = '\n'.join(lines)
@@ -264,11 +264,11 @@ class KERNVocab(LMXVocab):
       kern_str = kern_str.replace('·\\', '')
 
     if kern_type == 'krn':
-        kern_str = kern_str.replace('·', '').replace('@', '') # remove all separators
+      kern_str = kern_str.replace('·', '').replace('@', '') # remove all separators
     elif kern_type == 'ekrn':
-        kern_str = kern_str.replace('·', ' ').replace('@', '') # use only dot separators
+      kern_str = kern_str.replace('·', ' ').replace('@', '') # use only dot separators
     elif kern_type == 'bekrn':
-        kern_str = kern_str.replace('·', ' ').replace('@', ' ') # use both dot and at separators
+      kern_str = kern_str.replace('·', ' ').replace('@', ' ') # use both dot and at separators
 
     return kern_str.strip().split(" ")
 

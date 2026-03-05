@@ -145,7 +145,7 @@ def prepare_trainer(config, wandb_run, save_dir, current_iter):
   # { OMRDatasetMaker, }
   omr_dataset = getattr(data_utils, data_config.dataset)( 
     data_dir=data_config.data_dir,
-    metadata_dirname=data_config.metadata_dirname,
+    metadata_dirname=Path.cwd() / 'metadata' / data_config.metadata_dirname,
     image_height=data_config.image.height,
     max_sequence_length=max_sequence_length,
     num_special_tokens=data_config.sequence.num_special_tokens,
@@ -204,10 +204,14 @@ def prepare_trainer(config, wandb_run, save_dir, current_iter):
   # get bucket config
   bucket_config = data_config.bucket
   
-  collate_fn = getattr(data_utils, data_config.collator, data_utils.ImageSequenceCollator)(
-    omr_model.vocab.pad_idx, 
-    config.data.image.get('pad_value', 0),
-    image_height=nn_params.encoder_params.cnn_stack.input_height,
+  collate_fn = getattr(
+    data_utils, 
+    data_config.collator, 
+    data_utils.ImageSequenceCollator
+  )(
+    sequence_pad_value=omr_dataset.vocab.pad_idx, 
+    img_pad_value=config.data.image.get('pad_value', 1),
+    max_image_height=nn_params.encoder_params.cnn_stack.input_height,
   )
   
   trainer = Trainer(
@@ -266,7 +270,7 @@ def main(config: DictConfig):
 
   test_splits = [ 
     p.stem.split('-')[0].replace('test_', '')
-    for p in (Path.cwd() / 'metadata' / config.data.metadata_dir).glob('test*-segments.*')
+    for p in (Path.cwd() / 'metadata' / config.data.metadata_dirname).glob('test*-segments.*')
   ]
 
   arg_set = [
@@ -274,7 +278,7 @@ def main(config: DictConfig):
       experiment=wandb_dir,
       checkpoint='best',
       data_split=f'test_{t}',
-      max_length=config.train_params.max_length,
+      max_length=config.train_params.max_sequence_length,
       tedn=False,
       beam_size=config.inference_params.get('beam_size', 1), # no beam search for the last eval
     )
@@ -283,7 +287,7 @@ def main(config: DictConfig):
   ]
   
   for args in arg_set:
-    split_metadata_path = Path.cwd() / 'metadata' / config.data.metadata_dir / f'{args.data_split}-segments.tsv'
+    split_metadata_path = Path.cwd() / 'metadata' / config.data.metadata_dirname / f'{args.data_split}-segments.tsv'
     
     if not split_metadata_path.exists():
       continue

@@ -132,7 +132,7 @@ class ImageSequenceCollator:
 
   def __call__(self, batch):
     images, sequences = zip(*batch)
-    input_sequences, target_sequences = zip(sequences)
+    input_sequences, target_sequences = zip(*sequences)
     
     padded_images = []
     padded_image_masks = []
@@ -159,7 +159,7 @@ class ImageSequenceCollator:
       img_pad_mask = torch.cat([
         img_pad_mask,
         torch.zeros([1, h, x_pad_len], dtype=torch.bool)
-      ])
+      ], dim=2)
 
       # pad y
       img_pad = torch.cat([
@@ -171,7 +171,7 @@ class ImageSequenceCollator:
         torch.zeros([1, y_pad_top, max_image_width], dtype=torch.bool),
         img_pad_mask,
         torch.zeros([1, y_pad_bot, max_image_width], dtype=torch.bool),
-      ])
+      ], dim=1)
       
       padded_images.append(img_pad)
       padded_image_masks.append(img_pad_mask)
@@ -335,7 +335,7 @@ class _BaseScoreDataset(Dataset):
     raise NotImplementedError("Subclasses must implement _read_sequence_file method.")
 
 
-  def _encode_sequence(self, sequence_str:str)->list[int]:
+  def _encode_sequence(self, sequence_str:str)->tuple[list[int],list[int]]:
     tokens:list[int] = self.vocab(sequence_str)
     tokens = torch.tensor(tokens, dtype=torch.long)
     
@@ -349,7 +349,7 @@ class _BaseScoreDataset(Dataset):
     return x, y
 
 
-  def _load_sequence(self, sequence_path:Path|str)->list[int]:
+  def _load_sequence(self, sequence_path:Path|str)->tuple[list[int],list[int]]:
     sequence_str = self._read_sequence_file(sequence_path)
     return self._encode_sequence(sequence_str)
 
@@ -512,7 +512,7 @@ class OMRDataset(_BaseScoreDataset):
     )
   
   
-  def _read_token_file(self, token_path):
+  def _read_sequence_file(self, token_path):
     encoding = self.data_config.sequence.type
     
     if encoding == 'lmxe':
@@ -640,14 +640,16 @@ class _BaseDatasetMaker:
 
 
   def _init_vocab(self):
-    encoding = self.config.data.sequence.type
-    variant = self.config.data.sequence.variant
+    encoding = self.data_config.sequence.type
+    variant = self.data_config.sequence.variant
     VocabClass = VOCAB_DICT.get(encoding, LMXVocab)
     self.vocab = VocabClass(
       vocab_txt_fn=self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt',
       variant=variant,
       num_special_tokens=self.num_special_tokens,
     )
+    
+    return self.vocab
 
 
   def _prepare_data(self, csv_file):

@@ -145,11 +145,11 @@ class ZeusEncoder(nn.Module):
     return x, None 
 
 
-class SMTEncoder:
+class SMTEncoder(nn.Module):
   def __init__(
     self,
     *,
-    model_dim,
+    dim,
     pos_enc_length=500,
     pos_enc_type='sinusoidal',
     pos_enc_nd=2,
@@ -162,11 +162,13 @@ class SMTEncoder:
     **kwargs,
     
   ):
+    super().__init__()
+    
     config = ConvNextConfig(
       num_channels=1,
       num_stages=cnn_stages, 
-      hidden_sizes=cnn_ch, 
-      depths=cnn_blocks,
+      hidden_sizes=list(cnn_ch), 
+      depths=list(cnn_blocks),
     )
     self.encoder = ConvNextModel(config)
     
@@ -176,7 +178,7 @@ class SMTEncoder:
     assert pos_enc_nd == 2, 'Only 2D positional embedding is supported for SMTEncoder for now'
     
     self.pos_enc = SMTPosEncoding2D(
-      model_dim,
+      dim,
       pos_enc_length,
     )
     
@@ -184,10 +186,10 @@ class SMTEncoder:
   
   
   def forward(self, x, *args, **kwargs):
-    N, C, H, W = x.shape
     x = self.encoder(pixel_values=x).last_hidden_state # (N, C, H, W)
-    x = x.permute(0, 2, 3, 1)  # (N, W, H, C)
+    x = x.permute(0, 2, 3, 1)  # (N, H, W, C)
     x += self.pos_enc(x)
+    N, H, W, C = x.shape
     x = x.reshape(N, H*W, C)  # (N, H*W, C)
     x = self.dropout(x)
     

@@ -411,7 +411,7 @@ class Trainer:
       print(f"Inference: {iter_cnt}th iter: Error on rendering {data_id}: ")
       print(e)
       
-      return np.zeros((1,1,1), dtype=np.uint8)
+      return np.zeros((10,10,3), dtype=np.uint8)
   
 
   @torch.inference_mode()

@@ -210,7 +210,7 @@ class TransformerDecoder(nn.Module):
     dropout,
     vocab, 
     max_length,
-    pos_emb_type='absemb',
+    pos_enc_type='absemb',
     cross_attend=True,
     **kwargs,
   ):
@@ -220,7 +220,7 @@ class TransformerDecoder(nn.Module):
     
     self.input_embedder = nn.Embedding(vocab.size, dim)
     self.emb_dropout = nn.Dropout(dropout)
-    self.pos_enc = POS_ENC_BY_TYPES.get(pos_emb_type)(dim, self.max_length)
+    self.pos_enc = POS_ENC_BY_TYPES.get(pos_enc_type)(dim, self.max_length)
     
     self.decoder = TransformerDecoderLayers(
       dim=dim,
@@ -330,7 +330,7 @@ class SMTDecoder(TransformerDecoder):
     dropout,
     vocab, 
     max_length,
-    pos_emb_type='absemb',
+    pos_enc_type='absemb',
     cross_attend=True,
     **kwargs,
   ):
@@ -341,7 +341,7 @@ class SMTDecoder(TransformerDecoder):
       dropout=dropout,
       vocab=vocab,
       max_length=max_length,
-      pos_emb_type=pos_emb_type,
+      pos_enc_type=pos_enc_type,
       cross_attend=cross_attend,
       **kwargs,
     )

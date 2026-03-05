@@ -43,7 +43,7 @@ def get_dataset(config, split='test'):
 
   return getattr(data_utils, data_config.dataset)(
     data_dir=data_config.data_dir,
-    metadata_dirname=data_config.metadata_dirname,
+    metadata_dirname=Path.cwd() / 'metadata' / config.data.metadata_dirname,
     image_height=data_config.image.height,
     max_sequence_length=max_sequence_length,
     num_special_tokens=data_config.sequence.num_special_tokens,
@@ -192,7 +192,7 @@ def eval_omr_ned(args, device):
       data_type = image_path.parent.parent.stem # { synthetic, scanned }
       seg_fname = ':'.join([data_type, sym_path.name])
       if is_krn:
-        seg_fname = ':'.join([data_type, gt_path.stem+'.krn'])
+        seg_fname = ':'.join([data_type, sym_path.stem+'.krn'])
       
       gt_num_measures = count_measures(gt, is_krn=is_krn)
       pred_num_measures = count_measures(pred, is_krn=is_krn)

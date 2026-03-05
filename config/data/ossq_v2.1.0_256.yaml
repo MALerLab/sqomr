@@ -3,6 +3,7 @@ metadata_dirname: comp_ossq_v2.1.0_unique_vocabs_256
 alias: ossq_v2.1.0_256
 
 dataset: OMRDatasetMaker
+on_memory: True
 bucket:
   use_bucket: False
   class_name: ImageSequenceBucketSampler

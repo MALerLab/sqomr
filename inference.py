@@ -58,10 +58,14 @@ def get_vocab(config) -> LMXVocab:
 
 
 def generate_data_loader(config, dataset, vocab) -> DataLoader:
-  collate_fn = getattr(data_utils, config.data.collator, data_utils.ImageSequenceCollator)(
-    vocab.pad_idx, 
-    config.data.image.get('pad_value', 1),
-    image_height=config.nn_params.encoder_params.cnn_stack.input_height,
+  collate_fn = getattr(
+    data_utils, 
+    config.data.collator, 
+    data_utils.ImageSequenceCollator
+  )(
+    sequence_pad_value=vocab.pad_idx, 
+    img_pad_value=config.data.image.get('pad_value', 1),
+    max_image_height=config.nn_params.encoder_params.cnn_stack.input_height,
   )
   
   batch_size = config.train_params.batch_size
