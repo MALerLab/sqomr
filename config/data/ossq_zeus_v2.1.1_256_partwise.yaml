@@ -1,5 +1,6 @@
 data_dir: /home/dongmin/userdata/
 metadata_dirname: comp_ossq_v2.1.1_unique_vocabs_256_partwise
+alias: ossq_v2.1.1_256
 
 dataset: OMRDatasetMaker
 on_memory: True

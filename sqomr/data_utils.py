@@ -640,8 +640,8 @@ class _BaseDatasetMaker:
 
 
   def _init_vocab(self):
-    encoding = self.data.config.sequence.type
-    variant = self.data.config.sequence.variant
+    encoding = self.config.data.sequence.type
+    variant = self.config.data.sequence.variant
     VocabClass = VOCAB_DICT.get(encoding, LMXVocab)
     self.vocab = VocabClass(
       vocab_txt_fn=self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt',
