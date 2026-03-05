@@ -238,6 +238,7 @@ class KERNVocab(LMXVocab):
   @staticmethod
   def parse_kern(kern_str:str, kern_type:str, remove_stem_directions:bool=False) -> list[str]:
     # filter comment lines
+    kern_str = kern_str.replace('**ekern', '**kern')
     lines = kern_str.split('\n')
     lines = [
       l
