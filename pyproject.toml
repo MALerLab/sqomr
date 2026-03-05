@@ -1,0 +1,43 @@
+[project]
+name = "zeus-omr-pytorch"
+version = "0.1.0"
+requires-python = "==3.10.*"
+dependencies = [
+    "torch==2.3.1",
+    "torchvision",
+    "torchaudio",
+    "x-transformers==1.37.8",
+    "numpy==2.0.2",
+    "scikit-learn==1.5.2",
+    "pandas==2.2.3",
+    "hydra-core",
+    "omegaconf",
+    "matplotlib",
+    "tqdm",
+    "wandb",
+    "opencv-python==4.10.0.84",
+    "levenshtein>=0.24.0",
+    "zss",
+    "beautifulsoup4",
+    "lxml",
+    "ultralytics",
+    "pdfplumber",
+    "scipy",
+    "ipykernel",
+    "strictyaml",
+    "yapf",
+    "ipywidgets",
+    "music21>=9.7",
+    "converter21>=3.5",
+    "musicdiff",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch" }
+torchvision = { index = "pytorch" }
+torchaudio = { index = "pytorch" }
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu118"
+explicit = true
