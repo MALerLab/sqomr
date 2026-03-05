@@ -673,6 +673,8 @@ class _BaseDatasetMaker:
       
       image_path = seg_dir / 'images' / img_type / level / f'{seg_id}.png'
       sequence_path = seg_dir / encoding / img_type / level / f'{seg_id}.{variant}'
+      if encoding == 'krn':
+        sequence_path = seg_dir / encoding / img_type / level / f'{seg_id}.ekrn'
       
       if image_path.exists() and sequence_path.exists():
         data_path_list.append((image_path, sequence_path))
