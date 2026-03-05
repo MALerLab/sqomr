@@ -211,7 +211,7 @@ class KERNVocab(LMXVocab):
     entire_strs:str=None, 
     vocab_txt_fn:Union[Path,str]=None, 
     num_special_tokens:int=3,
-    kern_type:str='krn',
+    variant:str='krn',
     **kwargs,
   ):
     """
@@ -221,12 +221,12 @@ class KERNVocab(LMXVocab):
       if 1: pad == sos == eos
       if 2: pad != sos == eos
       if 3: pad != sos != eos (default)
-    kern_type:
+    variant:
       'krn': default KERN
       'bekrn': BEKERN
       'ekrn': EKERN
     """
-    self.kern_type = kern_type
+    self.kern_type = variant
     
     super().__init__(
       entire_strs=entire_strs, 
