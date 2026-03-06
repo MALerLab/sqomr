@@ -6,14 +6,14 @@ python3 train.py \
   data=ossq_v2.3.0_256 \
   data.sequence.type=krn \
   data.sequence.variant=bekrn \
-  nn_params=zeus \
+  nn_params=smt \
+  train_params.initial_lr=0.0001 \
+  train_params.max_lr=0.00015 \
   train_params.batch_size=64 \
   train_params.num_iter=30 \
   train_params.num_iter_per_validation=15 \
   train_params.num_iter_per_inference=30 \
   train_params.num_iter_per_checkpoint=10000 \
-  train_params.initial_lr=0.001 \
-  train_params.max_lr=0.0015 \
   inference_params.n_inference=32 \
   inference_params.n_inference_log=4 \
   train_params.max_sequence_length=800 \

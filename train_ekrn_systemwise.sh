@@ -5,13 +5,13 @@ python3 train.py \
   data.sequence.type=krn \
   data.sequence.variant=ekrn \
   nn_params=zeus \
+  train_params.initial_lr=0.001 \
+  train_params.max_lr=0.0015 \
   train_params.batch_size=64 \
   train_params.num_iter=100000 \
   train_params.num_iter_per_validation=1000 \
   train_params.num_iter_per_inference=20000 \
   train_params.num_iter_per_checkpoint=10000 \
-  train_params.initial_lr=0.001 \
-  train_params.max_lr=0.0015 \
   inference_params.n_inference=64 \
   inference_params.n_inference_log=4 \
   train_params.max_sequence_length=1100 \

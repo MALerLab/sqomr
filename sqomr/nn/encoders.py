@@ -187,10 +187,11 @@ class SMTEncoder(nn.Module):
   
   def forward(self, x, *args, **kwargs):
     x = self.encoder(pixel_values=x).last_hidden_state # (N, C, H, W)
-    x = x.permute(0, 2, 3, 1)  # (N, H, W, C)
     x += self.pos_enc(x)
-    N, H, W, C = x.shape
-    x = x.reshape(N, H*W, C)  # (N, H*W, C)
+    N, C, H, W = x.shape
+    x = x.reshape(N, C, H*W)
+    x = x.permute(0, 2, 1) # (N, H*W, C)
+    
     x = self.dropout(x)
     
     return x, None

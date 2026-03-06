@@ -154,27 +154,25 @@ class SMTPosEncoding2D(nn.Module):
     pos_enc[self.emb_dim//2::2] = torch.sin(w_pos).unsqueeze(1).repeat(1, self.h_max, 1)
     pos_enc[self.emb_dim//2+1::2] = torch.cos(w_pos).unsqueeze(1).repeat(1, self.h_max, 1)
     
-    pos_enc = pos_enc.permute(1, 2, 0) # (h_max, w_max, emb_dim)
-    
     return pos_enc
   
   
   def forward(self, x):
     """
     Get 2D positional encoding according to the size of the input x
-    x: Tensor(N, H, W, emb_dim)
+    x: Tensor(N, emb_dim, H, W)
     returns:
     - positional encoding of the same size as x
-    - Tensor(N, H, W, emb_dim)
+    - Tensor(N, emb_dim, H, W)
     """
     assert x.ndim in [3, 4], 'Input to SMTPosEncoding2D should be 3D or 4D tensor'
 
     if x.ndim == 3:
       x = x.unsqueeze(0) # add batch dim
     
-    x_h, x_w = x.shape[1], x.shape[2]
+    x_h, x_w = x.shape[2], x.shape[3]
 
-    return self.encoding[:x_h, :x_w, :]
+    return self.encoding[:, :x_h, :x_w]
 
 
 
