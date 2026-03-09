@@ -32,9 +32,12 @@ def generate_experiment_name(config):
   model_name = config.nn_params.model_type
   dataset_name = config.data.alias
   batch_size = config.train_params.batch_size
+  seq_variant = config.data.sequence.variant
+  max_sequence_length = config.train_params.max_sequence_length 
+  
 
   # Combine the information into a single string for the experiment name
-  experiment_name = f"{get_ts()}:{model_name}:{dataset_name}:batchSize-{batch_size}"
+  experiment_name = f"{get_ts()}:{dataset_name}:{model_name}:{seq_variant}:{max_sequence_length}"
   
   return experiment_name
 

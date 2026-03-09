@@ -44,6 +44,8 @@ class OMRModel(nn.Module):
       input_height=encoder_params.cnn_stack.input_height,
       dropout=model_params.dropout_shared,
       conv_layer_name=encoder_params.cnn_stack.conv_layer_name,
+      encoder_params=encoder_params,
+      model_params=model_params,
       **kwargs,
     )
 
@@ -61,6 +63,7 @@ class OMRModel(nn.Module):
       vocab=vocab,
       max_length=max_length,
       decoder_params=decoder_params,
+      model_params=model_params,
       **kwargs,
     )
 

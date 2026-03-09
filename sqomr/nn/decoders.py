@@ -1,5 +1,5 @@
-from typing import Union
 import math
+from typing import Union, Optional, Tuple
 
 import numpy as np
 
@@ -7,12 +7,15 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
+from transformers import ConvNextConfig, ConvNextModel
 from x_transformers.x_transformers import LayerIntermediates
 
-from .layers import LSTMWithAttention, TransformerDecoderLayers
-from .utils import POS_ENC_BY_TYPES
-
-# from ..sampling_utils import sample
+from .layers import (
+  LSTMWithAttention, 
+  TransformerDecoderLayers,
+  SMTDecoderStack,
+)
+from .utils import POS_ENC_BY_TYPES, SMTPosEncoding1D, SMTPosEncoding2D
 
 RNNlike = Union[nn.RNN, nn.LSTM, nn.GRU]
 
@@ -241,7 +244,7 @@ class TransformerDecoder(nn.Module):
   
 
   def _get_embeddings(self, input_seq):
-    emb = self.input_embedder(input_seq)
+    emb = self.input_embedder(input_seq) 
     emb += self.pos_enc(emb)
     emb = self.emb_dropout(emb)
 
@@ -283,7 +286,7 @@ class TransformerDecoder(nn.Module):
   
   
   def _run_one_step(self, context, input_seq, cache=None):
-    emb = self.input_embedder(input_seq)
+    emb = self._get_embeddings(input_seq)
 
     hidden, cache = self.decoder(context, emb, cache=cache) # N x T x dim
     hidden = self.decoder_norm(hidden)
@@ -302,7 +305,7 @@ class TransformerDecoder(nn.Module):
   
   
   @torch.inference_mode()
-  def inference(self, context:torch.Tensor, beam_size=1): # beam_size is ignored here
+  def inference(self, context:torch.Tensor, *args, **kwargs): # beam_size is ignored here
     total_out = self._prepare_inference(context.shape[0])
     cache = LayerIntermediates()
 
@@ -320,9 +323,10 @@ class TransformerDecoder(nn.Module):
     return total_out
 
 
+
 class SMTDecoder(TransformerDecoder):
   def __init__(
-    self, 
+    self,
     *, 
     dim,  
     depth, 
@@ -335,8 +339,8 @@ class SMTDecoder(TransformerDecoder):
     **kwargs,
   ):
     super().__init__(
-      dim=dim, 
-      depth=depth, 
+      dim=dim,
+      depth=depth,
       heads=heads,
       dropout=dropout,
       vocab=vocab,
@@ -345,3 +349,133 @@ class SMTDecoder(TransformerDecoder):
       cross_attend=cross_attend,
       **kwargs,
     )
+    
+    model_params = kwargs.get('model_params')
+    
+    assert model_params is not None, "model_params must be provided for SMTDecoder"
+    
+    self.model_params = model_params
+    
+    encoder_params = model_params.encoder_params
+    encoder_config = ConvNextConfig(
+      num_channels=1,
+      num_stages=encoder_params.cnn_stack.cnn_stages, 
+      hidden_sizes=list(encoder_params.cnn_stack.cnn_ch), 
+      depths=list(encoder_params.cnn_stack.cnn_blocks),
+    )
+    self.encoder = ConvNextModel(encoder_config)
+    self.pos_enc_2D = SMTPosEncoding2D(
+      dim,
+      encoder_params.pos_enc_length
+    )
+    
+    self.pos_enc = SMTPosEncoding1D(
+      dim,
+      self.max_length
+    )
+    self.decoder = SMTDecoderStack(
+      num_dec_layers=depth,
+      d_model=dim, 
+      dim_ff=dim, 
+      num_heads=heads,
+    )
+    
+    self.decoder_dropout = nn.Dropout(dropout)
+  
+  
+  def _generate_causal_mask(self, token_len, device):
+    causal_mask = torch.triu(
+        torch.ones(token_len, token_len, dtype=torch.bool, device=device),
+        diagonal=1
+      )
+    return causal_mask
+  
+  
+  def forward(
+    self,
+    encoder_input:torch.Tensor,
+    decoder_input:torch.Tensor, 
+    *args, **kwargs
+  ):
+    encoder_out = self.encoder(pixel_values=encoder_input).last_hidden_state
+    encoder_out_2d = encoder_out + self.pos_enc_2D(encoder_out)
+    
+    encoder_out_2d_flat = torch.flatten(encoder_out_2d, start_dim=2, end_dim=3).permute(0, 2, 1)
+    encoder_out_flat = torch.flatten(encoder_out, start_dim=2, end_dim=3).permute(0, 2, 1)
+    
+    emb = self._get_embeddings(decoder_input)
+    
+    causal_mask = self._generate_causal_mask(
+      decoder_input.size(1), 
+      self.device
+    )
+    
+    decoder_out, _ = self.decoder(
+      x=emb, 
+      encoder_output_2D=encoder_out_2d_flat, 
+      encoder_output_raw=encoder_out_flat, 
+      attn_mask=causal_mask, 
+      return_weights=False
+    )
+    
+    decoder_out = self.decoder_dropout(decoder_out)
+    
+    logits = self.proj(decoder_out)
+    
+    return logits
+  
+  
+  def _run_one_step(
+    self, 
+    encoder_output_2D, 
+    encoder_output_raw, 
+    input_seq, 
+    *args,
+  ):
+    emb = self._get_embeddings(input_seq)
+    
+    causal_mask = self._generate_causal_mask(
+      input_seq.size(1),
+      self.device
+    )
+    
+    decoder_out, _ = self.decoder(
+      x=emb, 
+      encoder_output_2D=encoder_output_2D, 
+      encoder_output_raw=encoder_output_raw, 
+      attn_mask=causal_mask, 
+      return_weights=False
+    )
+    
+    logits = self.proj(decoder_out)
+    
+    return logits, None
+  
+  
+  @torch.inference_mode()
+  def inference(self, encoder_input:torch.Tensor, *args, **kwargs):
+    N, *_ = encoder_input.shape
+    total_out = self._prepare_inference(N)
+    
+    encoder_out = self.encoder(pixel_values=encoder_input).last_hidden_state
+    encoder_out_2d = encoder_out + self.pos_enc_2D(encoder_out)
+    
+    encoder_out_2d_flat = torch.flatten(encoder_out_2d, start_dim=2, end_dim=3).permute(0, 2, 1)
+    encoder_out_flat = torch.flatten(encoder_out, start_dim=2, end_dim=3).permute(0, 2, 1)
+
+    is_ended = torch.zeros(N).to(self.device, dtype=torch.bool)
+
+    while total_out.shape[1] < self.max_length:
+      logits, _ = self._run_one_step(
+        encoder_output_2D=encoder_out_2d_flat,
+        encoder_output_raw=encoder_out_flat,
+        input_seq=total_out
+      )
+      total_out, last = self._update_total_out(total_out, logits)
+
+      # check ended sequences
+      is_ended += (last == self.vocab.eos_idx).squeeze(-1)
+      if is_ended.all():
+        break
+    
+    return total_out

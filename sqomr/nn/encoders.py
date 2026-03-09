@@ -7,12 +7,11 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-from transformers import ConvNextConfig, ConvNextModel
-from x_transformers import Encoder, Decoder
+from x_transformers import Encoder
 
 
 from .layers import TFConv2d, TFConv2dZeusOpt, ResNetLike, ResidualRNN
-from .utils import POS_ENC_BY_TYPES, PosEncoding2D, SMTPosEncoding2D
+from .utils import POS_ENC_BY_TYPES, PosEncoding2D
 
 RNNlike = Union[nn.RNN, nn.LSTM, nn.GRU]
 
@@ -146,6 +145,12 @@ class ZeusEncoder(nn.Module):
 
 
 class SMTEncoder(nn.Module):
+  """
+  due to SMT's architectural quirks,
+  SMT's encoder is implemented as a part of the SMTDecoder
+  This class just return the input as is, 
+  and the actual encoding is done in the SMTDecoder
+  """
   def __init__(
     self,
     *,
@@ -164,37 +169,11 @@ class SMTEncoder(nn.Module):
   ):
     super().__init__()
     
-    config = ConvNextConfig(
-      num_channels=1,
-      num_stages=cnn_stages, 
-      hidden_sizes=list(cnn_ch), 
-      depths=list(cnn_blocks),
-    )
-    self.encoder = ConvNextModel(config)
-    
-    self.width_reduction = 2**(cnn_stages+1)
-    self.height_reduction = 2**(cnn_stages+1)
-    
-    assert pos_enc_nd == 2, 'Only 2D positional embedding is supported for SMTEncoder for now'
-    
-    self.pos_enc = SMTPosEncoding2D(
-      dim,
-      pos_enc_length,
-    )
-    
-    self.dropout = nn.Dropout(dropout)
+    self.encoder = nn.Identity()
   
   
   def forward(self, x, *args, **kwargs):
-    x = self.encoder(pixel_values=x).last_hidden_state # (N, C, H, W)
-    x += self.pos_enc(x)
-    N, C, H, W = x.shape
-    x = x.reshape(N, C, H*W)
-    x = x.permute(0, 2, 1) # (N, H*W, C)
-    
-    x = self.dropout(x)
-    
-    return x, None
+    return self.encoder(x), None
   
   
 class ZeusLikeTransformerEncoder(ZeusEncoder):

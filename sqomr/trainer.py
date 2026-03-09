@@ -293,8 +293,8 @@ class Trainer:
     input_seq = input_seq.to(self.device)
     target = target.to(self.device)
     
-    if self.use_fp16:
-      with torch.cuda.amp.autocast(dtype=torch.float16):
+    if self.use_fp16 and 'cuda' in self.device:
+      with torch.amp.autocast('cuda', dtype=torch.float16):
         logits = self.model(image, image_mask, input_seq)
         loss = self.loss_fn(logits, target)
 

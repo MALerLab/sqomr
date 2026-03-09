@@ -1,12 +1,14 @@
-from typing import Tuple, Union
+import warnings
 import math
+from functools import partial
+from typing import Optional, Tuple, Union
+from packaging import version
 
 import torch
 from torch import nn
 import torch.nn.functional as F
 
 from x_transformers import Decoder
-from x_transformers.x_transformers import LayerIntermediates, exists
 from .utils import (
   apply_xavier_init as apply_xavier_init_fn,
   apply_dropout_after_ff as apply_dropout_after_ff_fn,
@@ -314,3 +316,320 @@ class TransformerDecoderLayers(nn.Module):
     
     # training mode
     return self.decoder(input_seq, context=context, context_mask=context_mask)
+
+
+
+class SMTMultiHeadAttention(nn.Module):
+  def __init__(
+    self, 
+    d_model:int, 
+    num_heads:int, 
+    dropout: float=0.1,
+    bias:bool=True,
+    sdp_kwargs: dict = dict(
+      enable_flash = True,
+      enable_math = True,
+      enable_mem_efficient = True
+    )
+  ):
+    super().__init__()
+    
+    assert(d_model % num_heads == 0), "The embeddings depth must be divisible by the number of heads"
+    
+    self.d_model = d_model
+    self.num_heads = num_heads
+    self.d_head = d_model // num_heads
+    self.scale = self.d_head ** -0.5
+    
+    # Check for flash attention availability
+    torch_version = version.parse(torch.__version__)
+    assert not (torch_version < version.parse('2.3')), 'in order to use flash attention, you must be using pytorch 2.3 or above'
+    assert hasattr(F, 'scaled_dot_product_attention'), "Your PyTorch version does not have scaled_dot_product_attention. Please upgrade to PyTorch 2.3 or above."
+    
+    from torch.nn.attention import SDPBackend
+
+    str_to_backend = dict(
+      enable_flash = SDPBackend.FLASH_ATTENTION,
+      enable_mem_efficient = SDPBackend.EFFICIENT_ATTENTION,
+      enable_math = SDPBackend.MATH,
+      enable_cudnn = SDPBackend.CUDNN_ATTENTION,
+    )
+
+    sdpa_backends = [
+      str_to_backend[enable_str] 
+      for enable_str, enable in sdp_kwargs.items() 
+      if enable
+    ]
+    
+    self.sdp_context_manager = partial(torch.nn.attention.sdpa_kernel, sdpa_backends)
+    self.has_flash_attn = True
+    
+    
+    self.q_proj = nn.Linear(d_model, d_model, bias=bias)
+    self.k_proj = nn.Linear(d_model, d_model, bias=bias)
+    self.v_proj = nn.Linear(d_model, d_model, bias=bias)
+    self.out_proj = nn.Linear(d_model, d_model, bias=bias)
+    
+    self._init_parameters()
+    
+    self.dropout = nn.Dropout(dropout)
+      
+
+  def _init_parameters(self):
+    nn.init.xavier_uniform_(self.q_proj.weight)
+    nn.init.xavier_uniform_(self.k_proj.weight)
+    nn.init.xavier_uniform_(self.v_proj.weight)
+  
+
+  def _split_heads(self, tensor:torch.Tensor) -> torch.Tensor:
+    """Split the heads and put them into a batch-first format."""
+    batch_size, seq_len, _ = tensor.shape
+    tensor = tensor.view(batch_size, seq_len, self.num_heads, self.d_head)
+    tensor = tensor.transpose(1, 2) # (batch_size, num_heads, seq_len, d_head)
+    
+    return tensor
+  
+
+  def _merge_heads(self, tensor: torch.Tensor) -> torch.Tensor:
+    """Merge heads and transpose back to batch-first format."""
+    batch_size = tensor.shape[0]
+    tensor = tensor.transpose(1, 2) # (batch_size, seq_len, num_heads, d_head)
+    tensor = tensor.reshape(batch_size, -1, self.d_model) # (batch_size, seq_len, d_model)
+    tensor = tensor.contiguous()
+    
+    return tensor
+      
+
+
+  def compute_flash_attn(
+    self, 
+    q:torch.Tensor, 
+    k:torch.Tensor, 
+    v:torch.Tensor, 
+    attn_mask:Optional[torch.Tensor]=None,
+  ):
+    with warnings.catch_warnings():
+      warnings.simplefilter("ignore")
+      if attn_mask is not None:
+        attn_mask = ~attn_mask
+      
+      with self.sdp_context_manager():
+        attn_output = F.scaled_dot_product_attention(
+          q, k, v,
+          attn_mask=attn_mask,
+          dropout_p=self.dropout.p if self.training else 0.0,
+          is_causal = False, 
+          scale=self.scale
+        )
+        return attn_output
+  
+  
+  def _compute_regular_attention(
+    self, 
+    q:torch.Tensor, 
+    k:torch.Tensor, 
+    v:torch.Tensor,
+    key_padding_mask:Optional[torch.Tensor]=None, 
+    attn_mask:Optional[torch.Tensor]=None,
+  ):
+    attn_weights = (q @ k.transpose(-2, -1))
+    attn_weights = attn_weights * self.scale
+      
+    if attn_mask is not None:
+      if attn_mask.dtype == torch.bool:
+        attn_weights.masked_fill_(~attn_mask, float('-inf'))
+      else:
+        attn_weights += attn_mask
+    
+    if key_padding_mask is not None:
+      attn_weights.masked_fill_(
+        ~key_padding_mask.unsqueeze(1).unsqueeze(2),
+        float('-inf')
+      )
+    
+    attn_probs = F.softmax(attn_weights, dim=-1)
+    attn_probs = self.dropout(attn_probs)
+    attn_output = attn_probs @ v
+    
+    return attn_output, attn_weights
+  
+  
+  def forward(
+    self,
+    query:torch.Tensor,
+    key:Optional[torch.Tensor]=None, 
+    value:Optional[torch.Tensor]=None,
+    key_padding_mask:Optional[torch.Tensor]=None, 
+    attn_mask:Optional[torch.Tensor]=None,
+    need_weights:bool=False
+  ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+    
+    if key is None and value is None: 
+      q = self.q_proj(query)
+      k = self.k_proj(query)
+      v = self.v_proj(query)
+    
+    else:
+      if key is None or value is None:
+        raise ValueError("Both key and value must be provided for cross-attention")
+    
+      # We manually multiply each weight section from qkv_proj to their respective vectors
+      q = self.q_proj(query)
+      k = self.k_proj(key)
+      v = self.v_proj(value)
+    
+    # Split the heads in q, k and v
+    q = self._split_heads(q)
+    k = self._split_heads(k)
+    v = self._split_heads(v)
+    
+    use_flash_attn = self.has_flash_attn and not need_weights
+    
+    if use_flash_attn:
+      attn_output = self.compute_flash_attn(q, k, v, attn_mask=attn_mask)
+      attn_weights = None
+    else:
+      attn_output, attn_weights = self._compute_regular_attention(q, k, v, key_padding_mask, attn_mask)
+    
+    output = self._merge_heads(attn_output)
+    output = self.out_proj(output)
+    
+    if need_weights:
+      return output, attn_weights
+    
+    return output, None
+
+
+
+class SMTDecoderLayer(nn.Module):
+  def __init__(
+    self, 
+    d_model:int, 
+    num_heads:int, 
+    dim_ff:int,
+    dropout:float = 0.1, 
+    activation:str = "relu"
+  ):
+    super().__init__()
+    self.self_attn = SMTMultiHeadAttention(
+      d_model=d_model, 
+      num_heads=num_heads, 
+      dropout=dropout,
+    )
+    self.cross_attn = SMTMultiHeadAttention(
+      d_model=d_model, 
+      num_heads=num_heads, 
+      dropout=dropout,
+    )
+    
+    self.activation = nn.ReLU() if activation.lower() == "relu" else nn.GELU()
+    
+    self.ffn = nn.Sequential(
+      nn.Linear(d_model, dim_ff),
+      self.activation,
+      nn.Dropout(dropout),
+      nn.Linear(dim_ff, d_model)
+    )
+    
+    self.norm_layers = nn.ModuleList([
+      nn.LayerNorm(d_model) 
+      for _ in range(3)
+    ])
+    self.dropout_layers = nn.ModuleList([
+      nn.Dropout(dropout) for _ in range(3)
+    ])
+  
+  
+  def forward(
+    self,
+    x:torch.Tensor,
+    encoder_output_key:torch.Tensor,
+    encoder_output_value:torch.Tensor,
+    attn_mask:Optional[torch.Tensor]=None,
+    padding_mask:Optional[torch.Tensor]=None,
+    memory_key_padding_mask:Optional[torch.Tensor]=None,
+    return_weights=False,
+  ):
+    attn_output, self_weights = self.self_attn(
+      query=x, 
+      key=None, value=None, 
+      key_padding_mask=padding_mask, 
+      attn_mask=attn_mask
+    )
+    
+    x = x + self.dropout_layers[0](attn_output)
+    x = self.norm_layers[0](x)
+    
+    attn_output, cross_weights = self.cross_attn(
+      query=x,
+      key=encoder_output_key,
+      value=encoder_output_value,
+      key_padding_mask=memory_key_padding_mask
+    )
+    
+    x = x + self.dropout_layers[1](attn_output)
+    x = self.norm_layers[1](x)
+    
+    ffn_output = self.ffn(x)
+    x = x + self.dropout_layers[2](ffn_output)
+    x = self.norm_layers[2](x)
+    
+    if return_weights:
+      return x, [self_weights, cross_weights]
+      
+    return x, None
+
+
+
+class SMTDecoderStack(nn.Module):
+  def __init__(
+    self, 
+    num_dec_layers:int,
+    d_model:int, 
+    dim_ff:int, 
+    num_heads:int,
+  ):
+    super().__init__()
+    self.layers = nn.ModuleList([
+      SMTDecoderLayer(
+        d_model=d_model, 
+        num_heads=num_heads, 
+        dim_ff=dim_ff
+      ) 
+      for _ in range(num_dec_layers)
+    ])
+    
+    
+  def forward(
+    self,
+    x:torch.Tensor, 
+    encoder_output_2D:torch.Tensor, 
+    encoder_output_raw:torch.Tensor,
+    attn_mask:Optional[torch.Tensor]=None,
+    padding_mask:Optional[torch.Tensor]=None,
+    return_weights=False,
+  ):
+    
+    output = x
+    all_weights = {
+      "self_attn": [],
+      "cross_attn": []
+    }
+    
+    for i, dec_layer in enumerate(self.layers):
+      output, weights = dec_layer(
+        x=output, 
+        encoder_output_key=encoder_output_2D,
+        encoder_output_value=encoder_output_raw, 
+        attn_mask=attn_mask, 
+        padding_mask=padding_mask,
+        return_weights=return_weights
+      )
+      if return_weights:
+        all_weights["self_attn"].append(weights[0])
+        all_weights["cross_attn"].append(weights[1])
+    
+    if return_weights:
+      return output, all_weights
+    
+    return output, None
