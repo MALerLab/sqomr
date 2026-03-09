@@ -1,13 +1,18 @@
 export PYTHONPATH=./modules:$PYTHONPATH
 export CUDA_VISIBLE_DEVICES=1
+export MODEL_TYPE=zeus
+export LR=0.001
+export SCHEDULER='cosinelr'
 python3 train.py \
   data=ossq_v2.3.0_256 \
   data.sequence.type=krn \
   data.sequence.variant=bekrn \
-  nn_params=zeus \
-  train_params.initial_lr=0.001 \
-  train_params.max_lr=0.0015 \
-  train_params.batch_size=64 \
+  nn_params=${MODEL_TYPE} \
+  train_params.initial_lr=$LR \
+  train_params.max_lr='${LR}5' \
+  train_params.scheduler=$SCHEDULER \
+  train_params.batch_size=32 \
+  train_params.num_batch_per_iter=2 \
   train_params.num_iter=100000 \
   train_params.num_iter_per_validation=1000 \
   train_params.num_iter_per_inference=20000 \
@@ -27,4 +32,4 @@ python3 train.py \
   general.infer=true \
   general.debug=false \
   wandb_config=sqomr \
-  'wandb_config.notes="zeus:256, ossq v2.3.0 bekrn, max:1400, imgh:256"' \
+  'wandb_config.notes="${MODEL_TYPE}:256, ossq v2.3.0 bekrn, max:1400, imgh:256"' \
