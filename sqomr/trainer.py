@@ -637,7 +637,7 @@ class Trainer:
       header = next(reader)
       rows = list(reader)[:num_inference_log]
     
-    for idx, ((inter_cnt, data_id, nomdiff, pred_lmx, gt_lmx)), row in enumerate(zip(table_data_temp, rows)):
+    for idx, ((inter_cnt, data_id, nomdiff, pred_lmx, gt_lmx), row) in enumerate(zip(table_data_temp, rows)):
       omr_ned = row[5]
       
       if level == 'partwise':
