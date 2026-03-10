@@ -660,8 +660,11 @@ class Trainer:
         data_id
       )
       
-      if pred_img:
-        gt_img = log_dict['input_image'][idx].image
+      if pred_img is not None:
+        pred_img = cv2.cvtColor(pred_img, cv2.COLOR_RGB2GRAY)
+        
+        gt_img = log_dict['input_image'][idx].image # PIL image
+        gt_img = np.array(gt_img)
         
         pred_h, pred_w = pred_img.shape[:2]
         gt_h, gt_w = gt_img.shape[:2]
@@ -670,7 +673,12 @@ class Trainer:
         
         gt_img = cv2.resize(gt_img, (tgt_w, int(gt_h * tgt_w / gt_w)), interpolation=cv2.INTER_AREA)
         pred_img = cv2.resize(pred_img, (tgt_w, int(pred_h * tgt_w / pred_w)), interpolation=cv2.INTER_AREA)
-        concat_img = np.ones((gt_img.shape[0] + pred_img.shape[0] + 10, tgt_w, 3), dtype=np.uint8) * 255
+        
+        concat_img = np.ones((
+          gt_img.shape[0] + pred_img.shape[0] + 10, 
+          tgt_w,
+        ), dtype=np.uint8)
+        concat_img = concat_img * 255
         concat_img[5:gt_img.shape[0]+5, :tgt_w] = gt_img
         concat_img[gt_img.shape[0]+10:, :tgt_w] = pred_img
         
