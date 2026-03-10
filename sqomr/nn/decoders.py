@@ -283,7 +283,7 @@ class TransformerDecoder(nn.Module):
   
   
   def _run_one_step(self, context, input_seq, cache=None):
-    emb = self.input_embedder(input_seq)
+    emb = self._get_embeddings(input_seq)
 
     hidden, cache = self.decoder(context, emb, cache=cache) # N x T x dim
     hidden = self.decoder_norm(hidden)
