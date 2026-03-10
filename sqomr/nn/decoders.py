@@ -45,13 +45,13 @@ class ZeusDecoder(nn.Module):
     return next(self.parameters()).device
   
   
-  def forward(self, context, input_seq, *args, **kwargs):
+  def forward(self, context, input_seq, debug=False, *args, **kwargs):
     batch_size = context.shape[0]
     max_len = input_seq.shape[1]
     
     embedded = self.embedding(input_seq)
     
-    outputs = torch.zeros(batch_size, max_len, self.vocab.size).to(self.device)
+    outputs = torch.zeros(batch_size, max_len, self.rnn_dim).to(self.device)
     
     # decoder initial states
     states = (
@@ -63,12 +63,13 @@ class ZeusDecoder(nn.Module):
       x = embedded[:, t, :]
       
       hidden, cell = self.rnn(context, x, states)
-      output = self.fc(hidden)
       
-      outputs[:, t, :] = output
+      outputs[:, t, :] = hidden
       
       states = (hidden, cell)
-
+    
+    outputs = self.fc(outputs)
+    
     return outputs
   
   
