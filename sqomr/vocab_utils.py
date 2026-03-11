@@ -248,10 +248,11 @@ class KERNVocab(LMXVocab):
     
     kern_str = '\n'.join(lines)
     
-    # remove numeric values after '='
+    # remove measure numbers
+    # which are numeric values after '='
     kern_str = re.sub("(?<=\=)\d+", "", kern_str)
 
-    # replace special characters with tokens
+    # replace whitespaces with tokens
     kern_str = kern_str.replace(' ', ' <s> ')
     kern_str = kern_str.replace('\t', ' <t> ')
     kern_str = kern_str.replace('\n', ' <b> ')
