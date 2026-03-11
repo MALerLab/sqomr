@@ -27,6 +27,7 @@ from .train_utils import (
   remove_consecutive_duplicates, 
   get_data_id_from_image_path,
   crop_white_space,
+  make_background_white,
   count_measures, 
   sum_partwise_omr_ned,
 )
@@ -293,8 +294,8 @@ class Trainer:
     input_seq = input_seq.to(self.device)
     target = target.to(self.device)
     
-    if self.use_fp16:
-      with torch.cuda.amp.autocast(dtype=torch.float16):
+    if self.use_fp16 and 'cuda' in self.device:
+      with torch.amp.autocast('cuda', dtype=torch.float16):
         logits = self.model(image, image_mask, input_seq)
         loss = self.loss_fn(logits, target)
 
@@ -382,7 +383,8 @@ class Trainer:
       cmd = [
         'mscore',
         "-S",
-        "/home/dongmin/userdata/dongmin/omr-data-preprocessing/single-system.mss",
+        "./single-system.mss",
+        "--force",
         "-o",
         str(pred_path.with_suffix('.png')),
         str(pred_path),
@@ -399,11 +401,13 @@ class Trainer:
           .format(cmd, ps.returncode, ps.stderr.decode("UTF-8"))
         )
       
+      pred_img_path = pred_path.with_name(pred_path.stem+'-1.png')
       rendered_image = cv2.imread(
-        pred_path.with_suffix('.png'), 
+        pred_img_path,
         cv2.IMREAD_UNCHANGED
       )
-      rendered_image = crop_white_space(rendered_image)
+      rendered_image = make_background_white(rendered_image)
+      cv2.imwrite(str(pred_img_path), rendered_image)
       
       return rendered_image
     
@@ -411,7 +415,7 @@ class Trainer:
       print(f"Inference: {iter_cnt}th iter: Error on rendering {data_id}: ")
       print(e)
       
-      return np.zeros((10,10,3), dtype=np.uint8)
+      return None
   
 
   @torch.inference_mode()
@@ -627,14 +631,13 @@ class Trainer:
       print(f"Detailed results saved to: {metrics.output_file_path}", file=log_file)
     
     
-    
     # log inferenced lmx and metrics
     with open(metrics.output_file_path, 'r', encoding='utf-8') as f:
       reader = csv.reader(f, delimiter='\t')
       header = next(reader)
       rows = list(reader)[:num_inference_log]
     
-    for (inter_cnt, data_id, nomdiff, pred_lmx, gt_lmx), row in zip(table_data_temp, rows):
+    for idx, ((inter_cnt, data_id, nomdiff, pred_lmx, gt_lmx), row) in enumerate(zip(table_data_temp, rows)):
       omr_ned = row[5]
       
       if level == 'partwise':
@@ -650,9 +653,41 @@ class Trainer:
           pred_lmx = '\n\n'.join(pred_lmx)
           gt_lmx = '\n\n'.join(gt_lmx)
       
+      pred_img = self._render_score_from_inferenced_outputs(
+        Path(row[3]), 
+        encoding, 
+        inter_cnt, 
+        data_id
+      )
+      
+      if pred_img is not None:
+        pred_img = cv2.cvtColor(pred_img, cv2.COLOR_RGB2GRAY)
+        
+        gt_img = log_dict['input_image'][idx].image # PIL image
+        gt_img = np.array(gt_img)
+        
+        pred_h, pred_w = pred_img.shape[:2]
+        gt_h, gt_w = gt_img.shape[:2]
+        
+        tgt_w = min(pred_w, gt_w)
+        
+        gt_img = cv2.resize(gt_img, (tgt_w, int(gt_h * tgt_w / gt_w)), interpolation=cv2.INTER_AREA)
+        pred_img = cv2.resize(pred_img, (tgt_w, int(pred_h * tgt_w / pred_w)), interpolation=cv2.INTER_AREA)
+        
+        concat_img = np.ones((
+          gt_img.shape[0] + pred_img.shape[0] + 10, 
+          tgt_w,
+        ), dtype=np.uint8)
+        concat_img = concat_img * 255
+        concat_img[5:gt_img.shape[0]+5, :tgt_w] = gt_img
+        concat_img[gt_img.shape[0]+10:, :tgt_w] = pred_img
+        
+      else: # if error occurs during rendering, log a blank image instead
+        concat_img = np.zeros((10,10,3), dtype=np.uint8)
+      
       log_dict['pred_image'].append(
         wandb.Image(
-          self._render_score_from_inferenced_outputs(Path(row[3]), encoding, inter_cnt, data_id),
+          concat_img,
           caption=f"{data_id}"
         )
       )

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import csv
 import pandas as pd
 
+import numpy as np
 import cv2
 
 from omegaconf import OmegaConf, DictConfig
@@ -126,6 +127,15 @@ def crop_white_space(img, margin=10, ratio=0.5, compare_fn=operator.gt):
   xed = min(w, xed)
   
   return img[yst:yed, xst:xed]
+
+
+def make_background_white(img):
+  # create mask of the transparent pixels
+  trans_mask = img[:, :, 3] == 0
+  img[trans_mask] = [255, 255, 255, 255] # Also set alpha to 255 (fully opaque) in these areas
+  img = cv2.cvtColor(img, cv2.COLOR_RGBA2RGB) # convert to 3 channel RGB
+  
+  return img
 
 
 

@@ -10,7 +10,7 @@ from x_transformers.x_transformers import AbsolutePositionalEmbedding
 def apply_xavier_init(decoder):
   for name, param in decoder.named_parameters():
     if 'to_q' in name or 'to_k' in name or 'to_v' in name:
-        torch.nn.init.xavier_uniform_(param, gain=0.5**0.5)
+      torch.nn.init.xavier_uniform_(param, gain=0.5**0.5)
   
   return decoder
 
@@ -40,21 +40,22 @@ def apply_dropout_after_attn(decoder, dropout):
 
 class SinusoidalPosEncoding(nn.Module):
   """
-    Sinusoidal Positional Encoding
-    from "Attention is all you need" (2017) Vaswani et al.
-    PE(pos, 2i)   = sin( pos / 10000^(2i/dim) )
-    PE(pos, 2i+1) = cos( pos / 10000^(2i/dim) )
+  Sinusoidal Positional Encoding
+  from "Attention is all you need" (2017) Vaswani et al.
+  PE(pos, 2i)   = sin( pos / 10000^(2i/dim) )
+  PE(pos, 2i+1) = cos( pos / 10000^(2i/dim) )
 
-    where,
-    pos: index in the sequence
-    i: dimension index
+  where,
+  pos: index in the sequence
+  i: dimension index
   """
   def __init__(self, emb_dim, max_t):
     super().__init__()
     self.emb_dim = emb_dim
     self.max_t = max_t
     self.register_buffer('encoding', self._prepare_emb())
-
+  
+  
   def _prepare_emb(self):
     # dim_axis: 10000^(2*[0, dim//2]/dim) 
     # why [0, dim//2] not [0, dim]? 
@@ -69,7 +70,8 @@ class SinusoidalPosEncoding(nn.Module):
     pos_enc = pos_enc.reshape([self.max_t, self.emb_dim]) # (max_t, dim) 
     
     return pos_enc
-
+  
+  
   def forward(self, x):
     # x: (N, T, dim)
     assert x.ndim in [2, 3], 'Input to SinusoidalPosEncoding should be 2D or 3D tensor'
@@ -79,7 +81,7 @@ class SinusoidalPosEncoding(nn.Module):
     
     x_t = x.shape[1]
 
-    return self.encoding[:x_t,...]
+    return self.encoding[:x_t, :]
 
 
 
@@ -118,6 +120,70 @@ class PosEncoding2D(nn.Module):
     return pos_emb
 
 
+
+# from SMT github repo
+# https://github.com/antoniorv6/SMT/blob/master/smt_model/modeling_smt.py#L47
+class SMTPosEncoding1D(nn.Module):
+  """
+  Sinusoidal Positional Encoding
+  from "Attention is all you need" (2017) Vaswani et al.
+  PE(pos, 2i)   = sin( pos / 10000^(2i/dim) )
+  PE(pos, 2i+1) = cos( pos / 10000^(2i/dim) )
+
+  where,
+  pos: index in the sequence
+  i: dimension index
+  """
+  def __init__(self, emb_dim, max_t):
+    super().__init__()
+    self.emb_dim = emb_dim
+    self.max_t = max_t
+    self.register_buffer(
+      'encoding',
+      self._prepare_emb(),
+      persistent=False,
+    )
+  
+  
+  def _prepare_emb(self):
+    encoding = torch.zeros(
+      (self.max_t, self.emb_dim), 
+      requires_grad=False
+    )
+    div = torch.arange(0., self.emb_dim, 2) # (dim//2,) | 2i for i in [0, dim//2)
+    div = div / self.emb_dim # (dim//2,) | 2i/dim
+    div = div * torch.log(torch.tensor(1e+4)) # (dim//2,) | (2i/dim) * log(10^4) = log(10000^(2i/dim))
+    div = torch.exp(-div) # (dim//2,) | 1/10000^(2i/dim)
+    
+    l_pos = torch.arange(0., self.max_t).unsqueeze(1) # (max_t, 1)
+    l_pos = l_pos * div # (max_t, dim//2)
+    
+    encoding[:, ::2] = torch.sin(l_pos) # even dimensions (2i) get sin
+    encoding[:, 1::2] = torch.cos(l_pos) # odd dimensions (2i+1) get cos
+    
+    return encoding
+
+
+  def forward(self, x):
+    """
+    Get 1D positional encoding according to the size of the input x
+    x: Tensor(N, T, emb_dim)
+    returns:
+    - positional encoding of the same size as x
+    - Tensor(N, T, emb_dim)
+    """
+    # (T, emb_dim) or (N, T, emb_dim)
+    assert x.ndim in [2, 3], 'Input to SMTPosEncoding1D should be 2D or 3D tensor'
+    
+    if x.ndim == 2:
+      x = x.unsqueeze(0) # (T, emb_dim) => (1, T, emb_dim)
+    
+    t = x.shape[1]
+    
+    return self.encoding[:t, :]
+
+
+
 # from SMT github repo
 # https://github.com/antoniorv6/SMT/blob/master/smt_model/modeling_smt.py#L15
 class SMTPosEncoding2D(nn.Module):
@@ -136,13 +202,16 @@ class SMTPosEncoding2D(nn.Module):
     
     self.register_buffer(
       "encoding", 
-      self._prepare_emb(), 
-      persistent=False
+      self._prepare_emb(),
+      persistent=False,
     )
   
   
   def _prepare_emb(self):
-    pos_enc = torch.zeros((self.emb_dim, self.h_max, self.w_max), requires_grad=False)
+    pos_enc = torch.zeros(
+      (self.emb_dim, self.h_max, self.w_max), 
+      requires_grad=False,
+    )
     
     div = torch.exp(
       -torch.arange(0., self.emb_dim // 2, 2) / self.emb_dim * torch.log(torch.tensor(1e+4))

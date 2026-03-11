@@ -9,7 +9,7 @@ python3 train.py \
   data.sequence.variant=bekrn \
   nn_params=${MODEL_TYPE} \
   train_params.initial_lr=$LR \
-  train_params.max_lr='${LR}5' \
+  train_params.max_lr="${LR}5" \
   train_params.scheduler=$SCHEDULER \
   train_params.batch_size=32 \
   train_params.num_batch_per_iter=2 \
@@ -32,4 +32,4 @@ python3 train.py \
   general.infer=true \
   general.debug=false \
   wandb_config=sqomr \
-  'wandb_config.notes="${MODEL_TYPE}:256, ossq v2.3.0 bekrn, max:1400, imgh:256"' \
+  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.0 bekrn, max:1400, imgh:256'" \
