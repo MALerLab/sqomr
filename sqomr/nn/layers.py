@@ -318,7 +318,9 @@ class TransformerDecoderLayers(nn.Module):
     return self.decoder(input_seq, context=context, context_mask=context_mask)
 
 
-
+# Adapted and modified from SMT github repo
+# Under MIT License
+# https://github.com/antoniorv6/SMT/blob/master/smt_model/modeling_smt.py#L76
 class SMTMultiHeadAttention(nn.Module):
   def __init__(
     self, 
@@ -500,7 +502,9 @@ class SMTMultiHeadAttention(nn.Module):
     return output, None
 
 
-
+# Adapted and modified from SMT github repo
+# Under MIT License
+# https://github.com/antoniorv6/SMT/blob/master/smt_model/modeling_smt.py#L200
 class SMTDecoderLayer(nn.Module):
   def __init__(
     self, 
@@ -580,7 +584,9 @@ class SMTDecoderLayer(nn.Module):
     return x, None
 
 
-
+# Adapted and modified from SMT github repo
+# Under MIT License
+# https://github.com/antoniorv6/SMT/blob/master/smt_model/modeling_smt.py#L258
 class SMTDecoderStack(nn.Module):
   def __init__(
     self, 

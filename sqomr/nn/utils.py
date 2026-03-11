@@ -121,7 +121,8 @@ class PosEncoding2D(nn.Module):
 
 
 
-# from SMT github repo
+# Adapted and modified from SMT github repo
+# Under MIT License
 # https://github.com/antoniorv6/SMT/blob/master/smt_model/modeling_smt.py#L47
 class SMTPosEncoding1D(nn.Module):
   """
@@ -184,7 +185,8 @@ class SMTPosEncoding1D(nn.Module):
 
 
 
-# from SMT github repo
+# Adapted and modified from SMT github repo
+# Under MIT License
 # https://github.com/antoniorv6/SMT/blob/master/smt_model/modeling_smt.py#L15
 class SMTPosEncoding2D(nn.Module):
   def __init__(
