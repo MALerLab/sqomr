@@ -47,6 +47,7 @@ general:
   num_workers: 4
   prefetch_factor: 1
   wandb_dir: ''
+  pretrained_weights: ''
   debug: False
   log: False
   infer: True 
