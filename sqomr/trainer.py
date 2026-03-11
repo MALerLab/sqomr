@@ -364,7 +364,7 @@ class Trainer:
     return dict(adict)
 
 
-  def _render_score_from_inferenced_outputs(self, pred_path:Path, encoding:str, iter_cnt, data_id):
+  def _render_score_from_inferenced_outputs(self, pred_path:Path|list[Path], encoding:str, iter_cnt, data_id):
     # render image from decoded outputs
     try:
       if encoding == 'lmxe':
@@ -372,12 +372,27 @@ class Trainer:
       
       elif encoding == 'krn':
         c21.register()
-        krn = converter.parse(
-          pred_path,
-          forceSource=True,
-          acceptSyntaxErrors=True
-        )
-        pred_path = pred_path.with_suffix('.musicxml')
+        
+        if self.config.data.sequence.level == 'partwise':
+          from music21 import stream, note, instrument
+          krn = stream.Score()
+          for k_p in pred_path:
+            part = converter.parse(
+              k_p,
+              forceSource=True,
+              acceptSyntaxErrors=True
+            )
+            krn.append(part)
+          pred_path = pred_path[0].with_suffix('.musicxml')
+        
+        else:
+          krn = converter.parse(
+            pred_path,
+            forceSource=True,
+            acceptSyntaxErrors=True
+          )
+          pred_path = pred_path.with_suffix('.musicxml')
+        
         krn.write('musicxml', pred_path)
       
       cmd = [
@@ -430,8 +445,6 @@ class Trainer:
     is_lmx = encoding == 'lmxe'
     
     num_inference = self.n_inference
-    if level == 'partwise':
-      num_inference = self.n_inference * 4
     
     num_inference_log = self.config.inference_params.n_inference_log
     
@@ -650,11 +663,33 @@ class Trainer:
             LMXEFile.load(Path(row[2])).measures
           )
         elif is_krn:
-          pred_lmx = '\n\n'.join(pred_lmx)
-          gt_lmx = '\n\n'.join(gt_lmx)
+          pred_path = Path(row[3])
+          pred_paths = sorted(pred_path.parent.glob(
+            ':'.join(pred_path.stem.split(':')[:-1]) + '*.krn'
+          ))
+          gt_path = Path(row[2])
+          gt_paths = sorted(gt_path.parent.glob(
+            ':'.join(gt_path.stem.split(':')[:-1]) + '*.krn'
+          ))
+          
+          pred_lmx = '\n\n'.join(
+            Path(p).read_text() for p in pred_paths
+          )
+          gt_lmx = '\n\n'.join(
+            Path(p).read_text() for p in gt_paths
+          )
+      
+      pred_path = Path(row[3])
+      if (
+        is_krn and 
+        self.config.data.sequence.level == 'partwise'
+      ):
+        pred_path = sorted(pred_path.parent.glob(
+          ':'.join(pred_path.stem.split(':')[:-1]) + '*.krn'
+        ))
       
       pred_img = self._render_score_from_inferenced_outputs(
-        Path(row[3]), 
+        pred_path, 
         encoding, 
         inter_cnt, 
         data_id
@@ -665,6 +700,8 @@ class Trainer:
         
         gt_img = log_dict['input_image'][idx].image # PIL image
         gt_img = np.array(gt_img)
+        if self.config.data.sequence.level == 'partwise':
+          gt_img = cv2.cvtColor(gt_img, cv2.COLOR_RGB2GRAY)
         
         pred_h, pred_w = pred_img.shape[:2]
         gt_h, gt_w = gt_img.shape[:2]

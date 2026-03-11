@@ -13,6 +13,7 @@ import cv2
 
 from omegaconf import OmegaConf, DictConfig
 
+from modules.lmxe.lmxe import delinearize_lmxe
 from modules.lmxe.lmxe.LMXEFile import LMXEFile, LMXEMetadata, merge_partwise_lmxes
 
 
@@ -171,14 +172,11 @@ def sum_partwise_omr_ned(
     header = next(reader)
     rows = list(reader)
   
-  dataset_name = config.data.metadata_dir
   rows_by_data_id = defaultdict(list)
   for row in rows:
     image_path = Path(row[1])
-    data_id = get_data_id_from_image_path(
-      image_path=image_path,
-      config=config,
-    )
+    data_id = image_path.stem # <img_type>:<...seg_id>:<part_idx>
+    data_id = ':'.join(data_id.split(':')[:-1]) # remove part_idx for partwise merging
     rows_by_data_id[data_id].append(row)
   
   merged_rows = []
@@ -192,7 +190,8 @@ def sum_partwise_omr_ned(
     
     # row[1]: image path
     i_p = Path(col_groups[1][0])
-    i_p = i_p.parent.parent / 'systemwise' / (data_id.split('/')[-1] + '.png')
+    i_p = i_p.parent.parent / 'systemwise' / data_id.split(':')[0]
+    i_p = i_p / (':'.join(data_id.split(':')[1:]) + '.png') # <seg_id>.png
     row.append( str(i_p) )
     
     # row[2]: gt path
@@ -200,13 +199,22 @@ def sum_partwise_omr_ned(
     for cols in col_groups[2:4]:
       if is_lmx:
         lmx_path = Path(cols[0])
-        lmx_path = lmx_path.parent / (data_id.split('/')[-1] + '.lmxe' )
+        img_type = lmx_path.stem.split(':')[0]
+        lmx_path = lmx_path.parent / (
+          img_type + ':' + ':'.join(data_id.split(':')[:-1]) + '.lmxe' 
+        )
         
         lmx_merged = merge_partwise_lmxes([
-          Path(c).with_suffix('.lmxe') for c in cols
+          Path(c).with_suffix('.lmxe') 
+          for c in cols
         ])
         lmx_merged.write(lmx_path)
+        
+        musicxml = delinearize_lmxe(lmx_path)
+        musicxml.write(lmx_path.with_suffix('.musicxml'))
+        
         row.append( str(lmx_path) )
+        
       
       elif is_krn:
         row.append( str(cols[0]) ) # just take the first one

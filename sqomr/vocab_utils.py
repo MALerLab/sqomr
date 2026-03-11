@@ -246,6 +246,13 @@ class KERNVocab(LMXVocab):
       if l[0:1] != '!'
     ]
     
+    # filter out blank line
+    lines = [
+      l.strip()
+      for l in lines
+      if l.strip()
+    ]
+    
     kern_str = '\n'.join(lines)
     
     # remove measure numbers
