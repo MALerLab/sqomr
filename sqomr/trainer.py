@@ -371,6 +371,8 @@ class Trainer:
     # render image from decoded outputs
     try:
       pred_path = pred_path.with_suffix('.musicxml')
+      if not pred_path.exists():
+        raise FileNotFoundError(f"Predicted musicxml file not found: {pred_path}")
       
       # convert merged musicxml to mscx first,
       # this step is necessary to render prediction in single-system layout
@@ -391,14 +393,19 @@ class Trainer:
       
       # select second image,
       # first image is empty image w/ empty VBox
-      pred_img_path = pred_path.with_name(pred_path.stem+'-2.png')
+      pred_img_paths = pred_path.parent.glob(f"{pred_path.stem}-*.png")
+      pred_img_paths = sorted(pred_img_paths)
+      pred_img_path = pred_img_paths[-1]
       rendered_image = cv2.imread(
         pred_img_path,
         cv2.IMREAD_UNCHANGED
       )
       rendered_image = make_background_white(rendered_image)
-      img = crop_white_space(img, ratio=0.001)
-      cv2.imwrite(str(pred_img_path), rendered_image)
+      rendered_image = crop_white_space(rendered_image, ratio=0.001)
+      cv2.imwrite(pred_path.with_suffix('.png'), rendered_image)
+      
+      for i_p in pred_img_paths:
+        i_p.unlink() # clean up intermediate images
       
       return rendered_image
     
@@ -638,38 +645,41 @@ class Trainer:
       
       if level == 'partwise':
         nomdiff = ','.join([ str(n) for n in nomdiff ])
-        if is_lmx:
+        
+        if encoding == 'lmxe':
           pred_lmx = '\n'.join(
             LMXEFile.load(Path(row[3])).measures
           )
           gt_lmx = '\n'.join(
             LMXEFile.load(Path(row[2])).measures
           )
-        elif is_krn:
+        
+        elif encoding == 'krn':
           pred_path = Path(row[3])
-          pred_paths = sorted(pred_path.parent.glob(
-            ':'.join(pred_path.stem.split(':')[:-1]) + '*.krn'
-          ))
-          gt_path = Path(row[2])
-          gt_paths = sorted(gt_path.parent.glob(
-            ':'.join(gt_path.stem.split(':')[:-1]) + '*.krn'
-          ))
+          if pred_path.exists():
+            pred_lmx = pred_path.read_text()
+          else:
+            pred_paths = pred_path.parent.glob(f"{pred_path.stem}*.krn")
+            pred_paths = sorted(pred_paths)
+            pred_lmx = '\n\n'.join(
+              Path(p).read_text()
+              for p in pred_paths
+            )
           
-          pred_lmx = '\n\n'.join(
-            Path(p).read_text() for p in pred_paths
-          )
-          gt_lmx = '\n\n'.join(
-            Path(p).read_text() for p in gt_paths
-          )
+          gt_path = Path(row[2])
+          if gt_path.exists():
+            gt_lmx = gt_path.read_text()
+          else:
+            gt_paths = gt_path.parent.glob(f"{gt_path.stem}*.krn")
+            gt_paths = sorted(gt_paths)
+            gt_lmx = '\n\n'.join(
+              Path(p).read_text() 
+              for p in gt_paths
+            )
       
+      
+      # render image from decoded outputs
       pred_path = Path(row[3])
-      if (
-        is_krn and 
-        self.config.data.sequence.level == 'partwise'
-      ):
-        pred_path = sorted(pred_path.parent.glob(
-          ':'.join(pred_path.stem.split(':')[:-1]) + '*.krn'
-        ))
       
       pred_img = self._render_score_from_inferenced_outputs(
         pred_path, 
@@ -690,6 +700,8 @@ class Trainer:
         
       else: # if error occurs during rendering, log a blank image instead
         concat_img = np.zeros((10,10,3), dtype=np.uint8)
+      
+      cv2.imwrite(pred_path.with_suffix('.png'), concat_img)
       
       log_dict['pred_image'].append(
         wandb.Image(

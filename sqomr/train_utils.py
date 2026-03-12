@@ -15,6 +15,7 @@ from omegaconf import OmegaConf, DictConfig
 
 from modules.lmxe.lmxe import delinearize_lmxe
 from modules.lmxe.lmxe.LMXEFile import LMXEFile, LMXEMetadata, merge_partwise_lmxes
+from modules.lmxe.lmxe.symbolic.MxlFile import MusicXMLFile
 
 from modules.omrdp.omrdp.utils.image import crop_white_space, make_background_white
 
@@ -123,18 +124,20 @@ def concat_images_vertically(
   gt_h, gt_w = gt_img.shape[:2]
   pred_h, pred_w = pred_img.shape[:2]
   
-  tgt_w = min(gt_w, pred_w)
+  tgt_h = 256
   
-  gt_img = cv2.resize(gt_img, (tgt_w, int(gt_h * tgt_w / gt_w)), interpolation=cv2.INTER_AREA)
-  pred_img = cv2.resize(pred_img, (tgt_w, int(pred_h * tgt_w / pred_w)), interpolation=cv2.INTER_AREA)
+  gt_img = cv2.resize(gt_img, (int(gt_w * tgt_h / gt_h), tgt_h), interpolation=cv2.INTER_AREA)
+  pred_img = cv2.resize(pred_img, (int(pred_w * tgt_h / pred_h), tgt_h), interpolation=cv2.INTER_AREA)
+  
+  max_w = max(gt_img.shape[1], pred_img.shape[1])
   
   concat_img = np.ones((
-    gt_img.shape[0] + pred_img.shape[0] + margin, 
-    tgt_w,
+    tgt_h * 2 + margin,
+    max_w, 
   ), dtype=np.uint8)
   concat_img = concat_img * 255
-  concat_img[:gt_img.shape[0]+margin,:] = gt_img
-  concat_img[gt_img.shape[0]+margin:,:] = pred_img
+  concat_img[:tgt_h, :gt_img.shape[1]] = gt_img
+  concat_img[tgt_h+margin:tgt_h+margin+pred_img.shape[0], :pred_img.shape[1]] = pred_img
   
   return concat_img
 
@@ -182,6 +185,9 @@ def sum_partwise_omr_ned(
   
   merged_rows = []
   for data_id, group in rows_by_data_id.items():
+    img_type, *seg_id = data_id.split(':')
+    seg_id = ':'.join(seg_id)
+    
     row = []
     col_groups = list(zip(*group))
     
@@ -230,8 +236,19 @@ def sum_partwise_omr_ned(
             acceptSyntaxErrors=True
           )
           krn.append(part)
-        krn.write('humdrum', krn_path)
-        krn.write('musicxml', krn_path.with_suffix('.musicxml'))
+        try:
+          krn.write('humdrum', krn_path)
+        except Exception as e:
+          print(e)
+        
+        try:
+          krn.write('musicxml', krn_path.with_suffix('.musicxml'))
+          musicxml = MusicXMLFile.load_musicxml(krn_path.with_suffix('.musicxml'))
+          musicxml.strip_musicxml()
+          musicxml.remove_music21_defaults()
+          musicxml.write(krn_path.with_suffix('.musicxml'))
+        except Exception as e:
+          print(e)
         
         row.append( str(krn_path) )
       
