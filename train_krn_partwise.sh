@@ -19,7 +19,7 @@ python3 train.py \
   inference_params.n_inference=256 \
   inference_params.n_inference_log=16 \
   train_params.max_sequence_length=260 \
-  nn_params.encoder_params.cnn_stack.input_height=256 \
+  nn_params.encoder_params.cnn_stack.input_height=100 \
   nn_params.encoder_params.pos_enc_length=500 \
   nn_params.encoder_params.model_dim=256 \
   nn_params.decoder_params.model_dim=256 \
@@ -31,4 +31,4 @@ python3 train.py \
   general.infer=true \
   general.debug=false \
   wandb_config=sqomr \
-  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.0, krn, partwise, max:260, imgh:256'" \
+  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.0, krn, partwise, max:260, imgh:110'" \
