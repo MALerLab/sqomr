@@ -16,6 +16,8 @@ from omegaconf import OmegaConf, DictConfig
 from modules.lmxe.lmxe import delinearize_lmxe
 from modules.lmxe.lmxe.LMXEFile import LMXEFile, LMXEMetadata, merge_partwise_lmxes
 
+from modules.omrdp.omrdp.utils.image import crop_white_space, make_background_white
+
 
 class Config_Related:
   pass
@@ -105,38 +107,36 @@ def search_letter_box_by_axis(img, nrange, axis, ratio, margin, default=None, co
   return default if default is not None else nrange[0]
 
 
-def crop_white_space(img, margin=10, ratio=0.5, compare_fn=operator.gt):
-  h, w = img.shape[:2]
-
-  i_g = img.copy()
-  _, ith = cv2.threshold(i_g, 0, 255, cv2.THRESH_BINARY+cv2.THRESH_OTSU)
+def concat_images_vertically(
+  *,
+  images, 
+  config:DictConfig,
+  margin=10,
+):
+  gt_img, pred_img = images
   
-  inrm = 1 - (ith / 255)
-
-  # scan through y axis until meet some non-black things
-  yaxis = range(h)
-  yst = search_letter_box_by_axis(inrm, yaxis, 0, ratio, -margin, compare_fn=compare_fn)
-  yed = search_letter_box_by_axis(inrm, reversed(yaxis), 0, ratio, margin, compare_fn=compare_fn)
-  yst = max(0, yst)
-  yed = min(h, yed)
+  assert gt_img.shape[-1] == 3 and pred_img.shape[-1] == 3, f"Only RGB images are supported for concatenation but got images of shapes: {gt_img.shape}, {pred_img.shape}"
   
-  # scan through x axis until meet some non-black things
-  xaxis = range(w)
-  xst = search_letter_box_by_axis(inrm, xaxis, 1, ratio, -margin, compare_fn=compare_fn)
-  xed = search_letter_box_by_axis(inrm, reversed(xaxis), 1, ratio, margin, compare_fn=compare_fn)
-  xst = max(0, xst)
-  xed = min(w, xed)
+  gt_img = cv2.cvtColor(gt_img, cv2.COLOR_RGB2GRAY)
+  pred_img = cv2.cvtColor(pred_img, cv2.COLOR_RGB2GRAY)
   
-  return img[yst:yed, xst:xed]
-
-
-def make_background_white(img):
-  # create mask of the transparent pixels
-  trans_mask = img[:, :, 3] == 0
-  img[trans_mask] = [255, 255, 255, 255] # Also set alpha to 255 (fully opaque) in these areas
-  img = cv2.cvtColor(img, cv2.COLOR_RGBA2RGB) # convert to 3 channel RGB
+  gt_h, gt_w = gt_img.shape[:2]
+  pred_h, pred_w = pred_img.shape[:2]
   
-  return img
+  tgt_w = min(gt_w, pred_w)
+  
+  gt_img = cv2.resize(gt_img, (tgt_w, int(gt_h * tgt_w / gt_w)), interpolation=cv2.INTER_AREA)
+  pred_img = cv2.resize(pred_img, (tgt_w, int(pred_h * tgt_w / pred_w)), interpolation=cv2.INTER_AREA)
+  
+  concat_img = np.ones((
+    gt_img.shape[0] + pred_img.shape[0] + margin, 
+    tgt_w,
+  ), dtype=np.uint8)
+  concat_img = concat_img * 255
+  concat_img[:gt_img.shape[0]+margin,:] = gt_img
+  concat_img[gt_img.shape[0]+margin:,:] = pred_img
+  
+  return concat_img
 
 
 
@@ -159,8 +159,7 @@ def sum_partwise_omr_ned(
   *,
   omr_ned_metrics, 
   config:DictConfig, 
-  is_lmx:bool, 
-  is_krn:bool,
+  seq_type:str,
 ):
   # copy existing omr_ned.tsv to omr_ned_pw.tsv
   output_file_path = omr_ned_metrics.output_file_path
@@ -175,8 +174,10 @@ def sum_partwise_omr_ned(
   rows_by_data_id = defaultdict(list)
   for row in rows:
     image_path = Path(row[1])
-    data_id = image_path.stem # <img_type>:<...seg_id>:<part_idx>
-    data_id = ':'.join(data_id.split(':')[:-1]) # remove part_idx for partwise merging
+    img_type = image_path.parent.parent.stem # 'synthetic' or 'scanned'
+    seg_id = image_path.stem # <...seg_id>:<part_id>
+    seg_id = ':'.join(seg_id.split(':')[:-1]) # <seg_id>
+    data_id = f"{img_type}:{seg_id}"
     rows_by_data_id[data_id].append(row)
   
   merged_rows = []
@@ -190,19 +191,17 @@ def sum_partwise_omr_ned(
     
     # row[1]: image path
     i_p = Path(col_groups[1][0])
-    i_p = i_p.parent.parent / 'systemwise' / data_id.split(':')[0]
-    i_p = i_p / (':'.join(data_id.split(':')[1:]) + '.png') # <seg_id>.png
+    i_p = i_p.parent.parent / 'systemwise' / f"{seg_id}.png"
     row.append( str(i_p) )
     
     # row[2]: gt path
     # row[3]: pred path
+    # merge partwise gt/pred into systemwise gt/pred
     for cols in col_groups[2:4]:
-      if is_lmx:
-        lmx_path = Path(cols[0])
-        img_type = lmx_path.stem.split(':')[0]
-        lmx_path = lmx_path.parent / (
-          img_type + ':' + ':'.join(data_id.split(':')[:-1]) + '.lmxe' 
-        )
+      sym_path = Path(cols[0])
+      
+      if seq_type == 'lmxe':
+        lmx_path = sym_path.parent / f"{img_type}:{seg_id}.lmxe"
         
         lmx_merged = merge_partwise_lmxes([
           Path(c).with_suffix('.lmxe') 
@@ -214,9 +213,29 @@ def sum_partwise_omr_ned(
         musicxml.write(lmx_path.with_suffix('.musicxml'))
         
         row.append( str(lmx_path) )
-        
       
-      elif is_krn:
+      elif seq_type == 'krn':
+        from music21 import stream, converter
+        import converter21 as c21
+        c21.register()
+        
+        krn_path = sym_path.parent / f"{img_type}:{seg_id}.krn"
+        
+        krn = stream.Score()
+        for c in cols:
+          c = Path(c)
+          part = converter.parse(
+            c,
+            forceSource=True,
+            acceptSyntaxErrors=True
+          )
+          krn.append(part)
+        krn.write('humdrum', krn_path)
+        krn.write('musicxml', krn_path.with_suffix('.musicxml'))
+        
+        row.append( str(krn_path) )
+      
+      elif seq_type == 'abc':
         row.append( str(cols[0]) ) # just take the first one
     
     # row[4]: max seq len

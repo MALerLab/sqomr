@@ -28,6 +28,7 @@ from .train_utils import (
   get_data_id_from_image_path,
   crop_white_space,
   make_background_white,
+  concat_images_vertically,
   count_measures, 
   sum_partwise_omr_ned,
 )
@@ -36,6 +37,8 @@ from modules.lmxe.lmxe import delinearize_lmxe
 from modules.lmxe.lmxe.utils import split_tokens_by_key_token, single_line_to_multi_line_lmxe
 from modules.lmxe.lmxe.evaluation import calc_omr_ned
 from modules.lmxe.lmxe.LMXEFile import LMXEFile, LMXEMetadata
+
+from modules.omrdp.omrdp.utils.musescore import run_musescore_converter
 
 
 warnings.filterwarnings('ignore', module='music21.*')
@@ -367,61 +370,34 @@ class Trainer:
   def _render_score_from_inferenced_outputs(self, pred_path:Path|list[Path], encoding:str, iter_cnt, data_id):
     # render image from decoded outputs
     try:
-      if encoding == 'lmxe':
-        pred_path = pred_path.with_suffix('.musicxml')
+      pred_path = pred_path.with_suffix('.musicxml')
       
-      elif encoding == 'krn':
-        c21.register()
-        
-        if self.config.data.sequence.level == 'partwise':
-          from music21 import stream, note, instrument
-          krn = stream.Score()
-          for k_p in pred_path:
-            part = converter.parse(
-              k_p,
-              forceSource=True,
-              acceptSyntaxErrors=True
-            )
-            krn.append(part)
-          pred_path = pred_path[0].with_suffix('.musicxml')
-        
-        else:
-          krn = converter.parse(
-            pred_path,
-            forceSource=True,
-            acceptSyntaxErrors=True
-          )
-          pred_path = pred_path.with_suffix('.musicxml')
-        
-        krn.write('musicxml', pred_path)
-      
-      cmd = [
-        'mscore',
-        "-S",
-        "./single-system.mss",
-        "--force",
-        "-o",
-        str(pred_path.with_suffix('.png')),
-        str(pred_path),
-      ]
-      
-      ps = subprocess.run(
-        cmd,
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+      # convert merged musicxml to mscx first,
+      # this step is necessary to render prediction in single-system layout
+      mscx_path = pred_path.with_suffix('.mscx')
+      run_musescore_converter(
+        pred_path,
+        mscx_path,
+        './single-system.mss',
+        ('--force', ''),
       )
-  
-      if ps.returncode != 0:
-        raise Exception(
-          "Command {} failed with code {}. MuseScore " "error messages:\n {}"
-          .format(cmd, ps.returncode, ps.stderr.decode("UTF-8"))
-        )
       
-      pred_img_path = pred_path.with_name(pred_path.stem+'-1.png')
+      # render mscx to png using MuseScore
+      run_musescore_converter(
+        mscx_path,
+        pred_path.with_suffix('.png'),
+        ('--force', ''),
+      )
+      
+      # select second image,
+      # first image is empty image w/ empty VBox
+      pred_img_path = pred_path.with_name(pred_path.stem+'-2.png')
       rendered_image = cv2.imread(
         pred_img_path,
         cv2.IMREAD_UNCHANGED
       )
       rendered_image = make_background_white(rendered_image)
+      img = crop_white_space(img, ratio=0.001)
       cv2.imwrite(str(pred_img_path), rendered_image)
       
       return rendered_image
@@ -589,6 +565,14 @@ class Trainer:
         elif is_krn:
           with open(tok_fmt_path, 'w', encoding='utf-8') as f:
             f.write(decoded)
+          # save converted musicxml
+          c21.register()
+          krn = converter.parse(
+            tok_fmt_path,
+            forceSource=True,
+            acceptSyntaxErrors=True
+          )
+          krn.write('musicxml', tok_fmt_path.with_suffix('.musicxml'))
       
       if i < num_inference_log:
         data_id = input_image_list[i][0]
@@ -610,8 +594,7 @@ class Trainer:
       metrics = sum_partwise_omr_ned(
         omr_ned_metrics=metrics, 
         config=self.config,
-        is_lmx=is_lmx,
-        is_krn=is_krn,
+        seq_type=encoding,
       )
       
       # merge table_data_temp accordingly
@@ -696,28 +679,14 @@ class Trainer:
       )
       
       if pred_img is not None:
-        pred_img = cv2.cvtColor(pred_img, cv2.COLOR_RGB2GRAY)
-        
         gt_img = log_dict['input_image'][idx].image # PIL image
+        gt_img = gt_img.convert('RGB') # <Gray|RGB|RGBA> -> <RGB>
         gt_img = np.array(gt_img)
-        if self.config.data.sequence.level == 'partwise':
-          gt_img = cv2.cvtColor(gt_img, cv2.COLOR_RGB2GRAY)
-        
-        pred_h, pred_w = pred_img.shape[:2]
-        gt_h, gt_w = gt_img.shape[:2]
-        
-        tgt_w = min(pred_w, gt_w)
-        
-        gt_img = cv2.resize(gt_img, (tgt_w, int(gt_h * tgt_w / gt_w)), interpolation=cv2.INTER_AREA)
-        pred_img = cv2.resize(pred_img, (tgt_w, int(pred_h * tgt_w / pred_w)), interpolation=cv2.INTER_AREA)
-        
-        concat_img = np.ones((
-          gt_img.shape[0] + pred_img.shape[0] + 10, 
-          tgt_w,
-        ), dtype=np.uint8)
-        concat_img = concat_img * 255
-        concat_img[5:gt_img.shape[0]+5, :tgt_w] = gt_img
-        concat_img[gt_img.shape[0]+10:, :tgt_w] = pred_img
+        concat_img = concat_images_vertically(
+          images=(gt_img, pred_img),
+          margin=10,
+          config=self.config,
+        )
         
       else: # if error occurs during rendering, log a blank image instead
         concat_img = np.zeros((10,10,3), dtype=np.uint8)
