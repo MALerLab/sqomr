@@ -93,21 +93,6 @@ class Image_Related:
   pass
 
 
-def search_letter_box_by_axis(img, nrange, axis, ratio, margin, default=None, compare_fn=operator.gt):
-  line_size = img.shape[1-axis]
-  nrange = list(nrange)
-  
-  for i in nrange:
-    slice_tup = tuple( i if d == axis else slice(None) for d in range(2) )
-    line = img[slice_tup]
-    
-    # default: (line.sum() / line_size) > ratio
-    if compare_fn(line.sum() / line_size, ratio):
-      return i + margin
-  
-  return default if default is not None else nrange[0]
-
-
 def concat_images_vertically(
   *,
   images, 
@@ -163,6 +148,7 @@ def sum_partwise_omr_ned(
   omr_ned_metrics, 
   config:DictConfig, 
   seq_type:str,
+  merge_partwise=True,
 ):
   # copy existing omr_ned.tsv to omr_ned_pw.tsv
   output_file_path = omr_ned_metrics.output_file_path
@@ -221,36 +207,40 @@ def sum_partwise_omr_ned(
         row.append( str(lmx_path) )
       
       elif seq_type == 'krn':
-        from music21 import stream, converter
-        import converter21 as c21
-        c21.register()
-        
-        krn_path = sym_path.parent / f"{img_type}:{seg_id}.krn"
-        
-        krn = stream.Score()
-        for c in cols:
-          c = Path(c)
-          part = converter.parse(
-            c,
-            forceSource=True,
-            acceptSyntaxErrors=True
-          )
-          krn.append(part)
-        try:
-          krn.write('humdrum', krn_path)
-        except Exception as e:
-          print(e)
-        
-        try:
-          krn.write('musicxml', krn_path.with_suffix('.musicxml'))
-          musicxml = MusicXMLFile.load_musicxml(krn_path.with_suffix('.musicxml'))
-          musicxml.strip_musicxml()
-          musicxml.remove_music21_defaults()
-          musicxml.write(krn_path.with_suffix('.musicxml'))
-        except Exception as e:
-          print(e)
-        
-        row.append( str(krn_path) )
+        if merge_partwise:
+          from music21 import stream, converter
+          import converter21 as c21
+          c21.register()
+          
+          krn_path = sym_path.parent / f"{img_type}:{seg_id}.krn"
+          
+          krn = stream.Score()
+          for c in cols:
+            c = Path(c)
+            part = converter.parse(
+              c,
+              forceSource=True,
+              acceptSyntaxErrors=True
+            )
+            part = part.parts[0]
+            krn.append(part)
+          try:
+            krn.write('humdrum', krn_path)
+          except Exception as e:
+            print(e)
+          
+          try:
+            krn.write('musicxml', krn_path.with_suffix('.musicxml'))
+            musicxml = MusicXMLFile.load_musicxml(krn_path.with_suffix('.musicxml'))
+            musicxml.strip_musicxml()
+            musicxml.remove_music21_defaults()
+            musicxml.write(krn_path.with_suffix('.musicxml'))
+          except Exception as e:
+            print(e)
+          
+          row.append( str(krn_path) )
+        else:
+          row.append( str(cols[0]) ) # just take the first one
       
       elif seq_type == 'abc':
         row.append( str(cols[0]) ) # just take the first one

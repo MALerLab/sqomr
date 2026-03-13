@@ -253,17 +253,17 @@ def eval_omr_ned(args, device):
       metrics = sum_partwise_omr_ned(
         omr_ned_metrics=metrics, 
         config=config,
-        is_lmx=is_lmx,
-        is_krn=is_krn,
+        seq_type=encoding,
+        merge_partwise=False,
       )
       
       # re-calc nomdiff_mean
       nomdiff_groups = defaultdict(list)
       for img_path, nomidff in zip(image_paths, nomdiff_list):
-        data_id = get_data_id_from_image_path(
-          image_path=Path(img_path),
-          config=config,
-        )
+        img_type = img_path.parent.parent.stem # 'synthetic' or 'scanned'
+        seg_id = img_path.stem # <...seg_id>:<part_id>
+        seg_id = ':'.join(seg_id.split(':')[:-1]) # <seg_id>
+        data_id = f"{img_type}:{seg_id}"
         nomdiff_groups[data_id].append(nomidff)
       
       nomdiff_groups = list(nomdiff_groups.values())
