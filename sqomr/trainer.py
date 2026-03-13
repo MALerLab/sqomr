@@ -573,13 +573,16 @@ class Trainer:
           with open(tok_fmt_path, 'w', encoding='utf-8') as f:
             f.write(decoded)
           # save converted musicxml
-          c21.register()
-          krn = converter.parse(
-            tok_fmt_path,
-            forceSource=True,
-            acceptSyntaxErrors=True
-          )
-          krn.write('musicxml', tok_fmt_path.with_suffix('.musicxml'))
+          try:
+            c21.register()
+            krn = converter.parse(
+              tok_fmt_path,
+              forceSource=True,
+              acceptSyntaxErrors=True
+            )
+            krn.write('musicxml', tok_fmt_path.with_suffix('.musicxml'))
+          except Exception as e:
+            print(f"Error converting krn to musicxml for {tok_fmt_path}: {e}")
       
       if i < num_inference_log:
         data_id = input_image_list[i][0]
