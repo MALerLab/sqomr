@@ -207,40 +207,8 @@ def sum_partwise_omr_ned(
         row.append( str(lmx_path) )
       
       elif seq_type == 'krn':
-        if merge_partwise:
-          from music21 import stream, converter
-          import converter21 as c21
-          c21.register()
-          
-          krn_path = sym_path.parent / f"{img_type}:{seg_id}.krn"
-          
-          krn = stream.Score()
-          for c in cols:
-            c = Path(c)
-            part = converter.parse(
-              c,
-              forceSource=True,
-              acceptSyntaxErrors=True
-            )
-            part = part.parts[0]
-            krn.append(part)
-          try:
-            krn.write('humdrum', krn_path)
-          except Exception as e:
-            print(e)
-          
-          try:
-            krn.write('musicxml', krn_path.with_suffix('.musicxml'))
-            musicxml = MusicXMLFile.load_musicxml(krn_path.with_suffix('.musicxml'))
-            musicxml.strip_musicxml()
-            musicxml.remove_music21_defaults()
-            musicxml.write(krn_path.with_suffix('.musicxml'))
-          except Exception as e:
-            print(e)
-          
-          row.append( str(krn_path) )
-        else:
-          row.append( str(cols[0]) ) # just take the first one
+        krn_path = sym_path.parent / f"{img_type}:{seg_id}.krn"
+        row.append( str(krn_path) )
       
       elif seq_type == 'abc':
         row.append( str(cols[0]) ) # just take the first one

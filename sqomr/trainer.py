@@ -37,6 +37,7 @@ from modules.lmxe.lmxe import delinearize_lmxe
 from modules.lmxe.lmxe.utils import split_tokens_by_key_token, single_line_to_multi_line_lmxe
 from modules.lmxe.lmxe.evaluation import calc_omr_ned
 from modules.lmxe.lmxe.LMXEFile import LMXEFile, LMXEMetadata
+from modules.lmxe.lmxe.symbolic.MxlFile import MusicXMLFile
 
 from modules.omrdp.omrdp.utils.musescore import run_musescore_converter
 
@@ -369,8 +370,32 @@ class Trainer:
 
   def _render_score_from_inferenced_outputs(self, pred_path:Path|list[Path], encoding:str, iter_cnt, data_id):
     # render image from decoded outputs
+    pred_path = pred_path.with_suffix('.musicxml')
+    
     try:
-      pred_path = pred_path.with_suffix('.musicxml')
+      if encoding == 'krn':
+        from music21 import stream, converter
+        import converter21 as c21
+        c21.register()
+        
+        pw_krn_paths = pred_path.parent.glob(f"{pred_path.stem}*.krn")
+        krn = stream.Score()
+        for c in pw_krn_paths:
+          c = Path(c)
+          part = converter.parse(
+            c,
+            forceSource=True,
+            acceptSyntaxErrors=True
+          )
+          part = part.parts[0]
+          krn.append(part)
+        
+        krn.write('musicxml', pred_path)
+        musicxml = MusicXMLFile.load_musicxml(pred_path)
+        musicxml.strip_musicxml()
+        musicxml.remove_music21_defaults()
+        musicxml.write(pred_path)
+      
       if not pred_path.exists():
         raise FileNotFoundError(f"Predicted musicxml file not found: {pred_path}")
       
