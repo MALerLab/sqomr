@@ -379,6 +379,8 @@ class Trainer:
         c21.register()
         
         pw_krn_paths = pred_path.parent.glob(f"{pred_path.stem}*.krn")
+        pw_krn_paths = sorted(pw_krn_paths)
+        
         krn = stream.Score()
         for c in pw_krn_paths:
           c = Path(c)
