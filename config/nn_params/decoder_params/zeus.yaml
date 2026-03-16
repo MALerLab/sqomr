@@ -1,0 +1,7 @@
+name: ZeusDecoder
+model_dim: 256
+num_layer: null # not used
+num_head: null # not used
+pos_enc_type: null # not used
+pos_enc_nd: null # not used
+layer_order: [] # not used
