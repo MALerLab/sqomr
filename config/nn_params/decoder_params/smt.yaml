@@ -1,0 +1,7 @@
+name: SMTDecoder
+model_dim: 256
+num_layer: 8
+num_head: 4
+pos_enc_type: sinusoidal
+pos_enc_nd: 1
+layer_order: [] # default order is ['a', 'c', 'f']

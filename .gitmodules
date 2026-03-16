@@ -1,0 +1,8 @@
+[submodule "modules/lmxe"]
+	path = modules/lmxe
+	url = git@github.com:MALerLab/lmxe.git
+	branch = v0.2.0
+[submodule "modules/omrdp"]
+	path = modules/omrdp
+	url = git@github.com:MALerLab/omr-data-preprocessor.git
+	branch = migrate-ossq

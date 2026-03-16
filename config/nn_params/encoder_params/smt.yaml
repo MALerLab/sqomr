@@ -1,0 +1,21 @@
+name: SMTEncoder
+model_dim: 256
+num_layer: null # not used
+num_head: null # not used
+pos_enc_length: 1000
+pos_enc_type: sinusoidal
+pos_enc_nd: 2
+
+cnn_stack:
+  conv_layer_name: ConvNext
+  cnn_ch:
+    - 64
+    - 128
+    - 256
+  cnn_stages: 3
+  cnn_blocks:
+    - 3
+    - 3
+    - 9
+  timestep_width: null # not used
+  input_height: null # not used
