@@ -18,15 +18,10 @@ from torchvision import transforms
 from sklearn.cluster import KMeans
 
 from modules.lmxe.lmxe.LMXEFile import LMXEFile
-from .vocab_utils import LMXVocab, KERNVocab
-from . import image_utils
+from modules.omrdp.omrdp.utils.symbolic.abc import eabc_to_abc
 
-
-VOCAB_DICT = {
-  'lmxe': LMXVocab,
-  'krn': KERNVocab,
-  'abc': None,
-}
+from .utils.vocab import VOCAB_DICT, LMXVocab
+from .utils import image as image_utils
 
 
 class ImageSequenceBucketSampler(torch.utils.data.Sampler):
@@ -342,7 +337,9 @@ class _BaseScoreDataset(Dataset):
     x = tokens[:-1]  # sos + tokens
     y = tokens[1:]    # tokens + eos
     
-    if len(x) > self.max_sequence_length or len(y) > self.max_sequence_length:
+    input_seq_len = len(x) - 1 # excluding sos
+    
+    if input_seq_len > self.max_sequence_length:
       x = x[:self.max_sequence_length]
       y = y[:self.max_sequence_length]
     
@@ -513,6 +510,7 @@ class OMRDataset(_BaseScoreDataset):
   
   
   def _read_sequence_file(self, token_path):
+    token_path = Path(token_path)
     encoding = self.data_config.sequence.type
     
     if encoding == 'lmxe':
@@ -520,10 +518,17 @@ class OMRDataset(_BaseScoreDataset):
       return ' '.join(lmxe.measures)
     
     elif 'krn' in encoding:
-      return Path(token_path).read_text(encoding='utf-8')
+      return token_path.read_text(encoding='utf-8')
     
     elif 'abc' in encoding:
-      return Path(token_path).read_text(encoding='utf-8')
+      abc_str = token_path.read_text(encoding='utf-8')
+      if (
+        self.data_config.sequence.variant == 'abcbpe' and 
+        token_path.suffix == '.eabc'
+      ):
+        abc_str = eabc_to_abc(abc_str)
+      
+      return abc_str
 
 
 # For Inference
@@ -672,9 +677,15 @@ class _BaseDatasetMaker:
       seg_dir = self.data_dir / sub_directory_path
       
       image_path = seg_dir / 'images' / img_type / level / f'{seg_id}.png'
-      sequence_path = seg_dir / encoding / img_type / level / f'{seg_id}.{variant}'
-      if encoding == 'krn':
+      
+      if encoding == 'lmxe':
+        sequence_path = seg_dir / encoding / img_type / level / f'{seg_id}.{variant}'
+      elif encoding == 'krn':
         sequence_path = seg_dir / encoding / img_type / level / f'{seg_id}.ekrn'
+      elif encoding == 'abc':
+        sequence_path = seg_dir / encoding / img_type / level / f'{seg_id}.eabc'
+      
+      not_exists_cnt = 0
       
       if image_path.exists() and sequence_path.exists():
         data_path_list.append((image_path, sequence_path))
@@ -684,6 +695,11 @@ class _BaseDatasetMaker:
         seq_len = int(seq_len)
         
         data_length_list.append((img_w, seq_len))
+      else:
+        not_exists_cnt += 1
+      
+      if not_exists_cnt > 0:
+        print(f"WARNING: DATASET: cannot found {not_exists_cnt} samples")
     
     return data_path_list, data_length_list
 
