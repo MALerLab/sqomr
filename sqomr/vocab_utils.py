@@ -10,11 +10,6 @@ from modules.omrdp.omrdp.utils.symbolic.krn import parse_ekrn
 from modules.omrdp.omrdp.utils.symbolic.abc import parse_eabc, eabc_to_abc
 
 
-VOCAB_DICT = {
-  'lmxe': LMXVocab,
-  'krn': KERNVocab,
-  'abc': ABCVocab,
-}
 
 class Vocab1d():
   def __init__(
@@ -395,7 +390,7 @@ class ABCBPEVocab:
     self.num_special_tokens = num_special_tokens
     self.abc_type = variant
     
-    self.tokenizer = Tokenizer.from_file("abc_bpe_tokenizer.json")
+    self.tokenizer = Tokenizer.from_file(str(vocab_fn))
     
     self.pad_token, self.sos_token, self.eos_token, special_tokens = self._get_special_tokens()
     self.tokenizer.add_special_tokens([
@@ -411,7 +406,7 @@ class ABCBPEVocab:
   
   @property
   def size(self):
-    self.tokenizer.get_vocab_size()
+    return self.tokenizer.get_vocab_size()
   
   
   @property
@@ -511,3 +506,11 @@ class ABCVocab:
       num_special_tokens=num_special_tokens,
       variant=variant, 
     )
+
+
+
+VOCAB_DICT = {
+  'lmxe': LMXVocab,
+  'krn': KERNVocab,
+  'abc': ABCVocab,
+}

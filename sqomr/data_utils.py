@@ -20,8 +20,8 @@ from sklearn.cluster import KMeans
 from modules.lmxe.lmxe.LMXEFile import LMXEFile
 from modules.omrdp.omrdp.utils.symbolic.abc import eabc_to_abc
 
-from .utils.vocab import VOCAB_DICT, LMXVocab
-from .utils import image as image_utils
+from .vocab_utils import VOCAB_DICT, LMXVocab
+from . import image_utils
 
 
 class ImageSequenceBucketSampler(torch.utils.data.Sampler):
@@ -648,8 +648,13 @@ class _BaseDatasetMaker:
     encoding = self.data_config.sequence.type
     variant = self.data_config.sequence.variant
     VocabClass = VOCAB_DICT.get(encoding, LMXVocab)
+    vocab_fn = self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt'
+    
+    if self.data_config.sequence.variant == 'abcbpe':
+      vocab_fn = vocab_fn.with_suffix('.json')
+    
     self.vocab = VocabClass(
-      vocab_txt_fn=self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt',
+      vocab_fn=vocab_fn,
       variant=variant,
       num_special_tokens=self.num_special_tokens,
     )

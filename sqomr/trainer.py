@@ -373,16 +373,16 @@ class Trainer:
     pred_path = pred_path.with_suffix('.musicxml')
     
     try:
-      if encoding == 'krn':
+      if encoding != 'lmxe':
         from music21 import stream, converter
         import converter21 as c21
         c21.register()
         
-        pw_krn_paths = pred_path.parent.glob(f"{pred_path.stem}*.krn")
-        pw_krn_paths = sorted(pw_krn_paths)
+        pw_paths = pred_path.parent.glob(f"{pred_path.stem}*.{encoding}")
+        pw_paths = sorted(pw_paths)
         
-        krn = stream.Score()
-        for c in pw_krn_paths:
+        pw_score = stream.Score()
+        for c in pw_paths:
           c = Path(c)
           part = converter.parse(
             c,
@@ -390,9 +390,9 @@ class Trainer:
             acceptSyntaxErrors=True
           )
           part = part.parts[0]
-          krn.append(part)
+          pw_score.append(part)
         
-        krn.write('musicxml', pred_path)
+        pw_score.write('musicxml', pred_path)
         musicxml = MusicXMLFile.load_musicxml(pred_path)
         musicxml.strip_musicxml()
         musicxml.remove_music21_defaults()
@@ -450,9 +450,6 @@ class Trainer:
     # is seq partwise? what seq type?
     encoding = self.config.data.sequence.type # {lmxe, krn, abc}
     level = self.config.data.sequence.level # {partwise, systemwise}
-    
-    is_krn = encoding == 'krn'
-    is_lmx = encoding == 'lmxe'
     
     num_inference = self.n_inference
     
@@ -546,8 +543,8 @@ class Trainer:
       
       data_type = image_path.parent.parent.stem # { synthetic, scanned }
       seg_fname = ':'.join([data_type, gt_path.name])
-      if is_krn:
-        seg_fname = ':'.join([data_type, gt_path.stem+'.krn'])
+      if encoding != 'lmxe':
+        seg_fname = ':'.join([data_type, gt_path.stem+f'.{encoding}'])
       
       # decode ground truth
       gt = total_gt[i]
@@ -558,29 +555,29 @@ class Trainer:
       pred_decoded = self.vocab.decode(pred)
       
       # get number of measure differences
-      gt_num_measures = count_measures(gt_decoded, is_krn=is_krn)
-      pred_num_measures = count_measures(pred_decoded, is_krn=is_krn)
+      gt_num_measures = count_measures(gt_decoded, encoding=encoding)
+      pred_num_measures = count_measures(pred_decoded, encoding=encoding)
       nomdiff = pred_num_measures - gt_num_measures
       
       nomdiff_list.append(abs(nomdiff))
       
       # convert single-line to multi-line LMXE
-      if is_lmx:
+      if encoding == 'lmxe':
         gt_decoded = single_line_to_multi_line_lmxe(gt_decoded)
         pred_decoded = single_line_to_multi_line_lmxe(pred_decoded)
       
       # save gt, pred
       gt_path = valid_inference_gt_dir / seg_fname
-      gt_eval_path = gt_path.with_suffix('.musicxml')
-      if is_krn:
-        gt_eval_path = gt_path
+      gt_eval_path = gt_path
+      if encoding == 'lmxe':
+        gt_eval_path = gt_eval_path.with_suffix('.musicxml')
       gt_path = ( gt_path, gt_eval_path )
       gt_paths.append(gt_path)
       
       pred_path = valid_inference_pred_dir / seg_fname
-      pred_eval_path = pred_path.with_suffix('.musicxml')
-      if is_krn:
-        pred_eval_path = pred_path
+      pred_eval_path = pred_path
+      if encoding == 'lmxe':
+        pred_eval_path = pred_eval_path.with_suffix('.musicxml')
       pred_path = ( pred_path, pred_eval_path )
       pred_paths.append(pred_path)
       
@@ -588,7 +585,7 @@ class Trainer:
         (gt_path, gt_decoded), 
         (pred_path, pred_decoded) 
       ]:
-        if is_lmx:
+        if encoding == 'lmxe':
           measures = decoded.split('\n')
           lmxe = LMXEFile(measures=measures)
           lmxe.write(tok_fmt_path)
@@ -596,20 +593,9 @@ class Trainer:
           musicxml = delinearize_lmxe(lmxe)
           musicxml.write(eval_fmt_path)
         
-        elif is_krn:
+        else: # TODO: for abc, implement save_multi_line_abc()
           with open(tok_fmt_path, 'w', encoding='utf-8') as f:
             f.write(decoded)
-          # save converted musicxml
-          try:
-            c21.register()
-            krn = converter.parse(
-              tok_fmt_path,
-              forceSource=True,
-              acceptSyntaxErrors=True
-            )
-            krn.write('musicxml', tok_fmt_path.with_suffix('.musicxml'))
-          except Exception as e:
-            print(f"Error converting krn to musicxml for {tok_fmt_path}: {e}")
       
       if i < num_inference_log:
         data_id = input_image_list[i][0]
@@ -684,7 +670,7 @@ class Trainer:
             LMXEFile.load(Path(row[2])).measures
           )
         
-        elif encoding == 'krn':
+        else: # TODO: for abc, implement merge_parwise_abc()
           pred_path = Path(row[3])
           if pred_path.exists():
             pred_lmx = pred_path.read_text()

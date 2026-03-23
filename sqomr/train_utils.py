@@ -132,15 +132,17 @@ class Symbolic_Processing_Related:
   pass
 
 
-def count_measures(seq, is_krn:bool=False):
-  if is_krn:
+def count_measures(seq, encoding:str):
+  if encoding == 'lmxe':
+    return Counter(seq.split())['measure']
+  elif encoding == 'krn':
     return len([
       l
       for l in seq.split('\n')
       if set(l.split('\t')) == {'='}
     ]) - 1 # exclude last measure line
-  else:
-    return Counter(seq.split())['measure']
+  elif encoding == 'abc':
+    return Counter(seq.split())['|']
 
 
 def sum_partwise_omr_ned(

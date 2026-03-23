@@ -178,9 +178,6 @@ def eval_omr_ned(args, device):
     encoding = config.data.sequence.type # {lmxe, krn, abc}
     level = config.data.sequence.level # {partwise, systemwise}
     
-    is_krn = encoding == 'krn'
-    is_lmx = encoding == 'lmxe'
-    
     image_paths = []
     gt_paths = []
     pred_paths = []
@@ -191,33 +188,32 @@ def eval_omr_ned(args, device):
       
       data_type = image_path.parent.parent.stem # { synthetic, scanned }
       seg_fname = ':'.join([data_type, sym_path.name])
-      if is_krn:
-        seg_fname = ':'.join([data_type, sym_path.stem+'.krn'])
+      if encoding != 'lmxe':
+        seg_fname = ':'.join([data_type, sym_path.stem+f'.{encoding}'])
       
-      gt_num_measures = count_measures(gt, is_krn=is_krn)
-      pred_num_measures = count_measures(pred, is_krn=is_krn)
+      gt_num_measures = count_measures(gt, encoding=encoding)
+      pred_num_measures = count_measures(pred, encoding=encoding)
       nomdiff = pred_num_measures - gt_num_measures
       
       nomdiff_list.append(abs(nomdiff))
       
       # convert single-line to multi-line LMXE
-      if is_lmx:
+      if encoding == 'lmxe':
         gt = single_line_to_multi_line_lmxe(gt)
         pred = single_line_to_multi_line_lmxe(pred)
       
-      
       # save gt, pred
       gt_path = inference_output_gt_dir / seg_fname
-      gt_eval_path = gt_path.with_suffix('.musicxml')
-      if is_krn:
-        gt_eval_path = gt_path
+      gt_eval_path = gt_path
+      if encoding == 'lmxe':
+        gt_eval_path = gt_eval_path.with_suffix('.musicxml')
       gt_path = ( gt_path, gt_eval_path )
       gt_paths.append(gt_path)
       
       pred_path = inference_output_pred_dir / seg_fname
-      pred_eval_path = pred_path.with_suffix('.musicxml')
-      if is_krn:
-        pred_eval_path = pred_path  
+      pred_eval_path = pred_path
+      if encoding == 'lmxe':
+        pred_eval_path = pred_eval_path.with_suffix('.musicxml')
       pred_path = ( pred_path, pred_eval_path )
       pred_paths.append(pred_path)
       
@@ -225,7 +221,7 @@ def eval_omr_ned(args, device):
         (gt_path, gt), 
         (pred_path, pred) 
       ]:
-        if is_lmx:
+        if encoding == 'lmxe':
           measures = decoded.split('\n')
           lmxe = LMXEFile(measures=measures)
           lmxe.write(tok_fmt_path)
@@ -233,7 +229,7 @@ def eval_omr_ned(args, device):
           musicxml = delinearize_lmxe(lmxe)
           musicxml.write(eval_fmt_path)
         
-        else:
+        else: # TODO: for abc, implement save_multi_line_abc()
           with open(tok_fmt_path, 'w', encoding='utf-8') as f:
             f.write(decoded)
 

@@ -1,8 +1,9 @@
 export PYTHONPATH=./modules:$PYTHONPATH
-export CUDA_VISIBLE_DEVICES=1
+export CUDA_VISIBLE_DEVICES=0
 export MODEL_TYPE=zeus
 export LR=0.001
 export SCHEDULER='cosinelr'
+export BATCH_SIZE=64
 python3 train.py \
   data=ossq_v2.3.1_256 \
   data.sequence.type=abc \
@@ -11,7 +12,7 @@ python3 train.py \
   train_params.initial_lr=$LR \
   train_params.max_lr="${LR}5" \
   train_params.scheduler=$SCHEDULER \
-  train_params.batch_size=64 \
+  train_params.batch_size=${BATCH_SIZE} \
   train_params.num_iter=100000 \
   train_params.num_iter_per_validation=1000 \
   train_params.num_iter_per_inference=20000 \
@@ -31,4 +32,4 @@ python3 train.py \
   general.infer=true \
   general.debug=false \
   wandb_config=sqomr \
-  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.1, abcbpe, max:370, imgh:256'" \
+  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.1, abcbpe, max:370, imgh:256, batch_size:${BATCH_SIZE}'" \
