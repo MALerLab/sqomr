@@ -447,6 +447,8 @@ class ABCBPEVocab:
     abc_str = eabc_to_abc(abc_str)
     encoded = self.tokenizer.encode(abc_str).ids
     
+    encoded = [self.sos_idx] + encoded + [self.eos_idx]
+    
     return encoded
   
   

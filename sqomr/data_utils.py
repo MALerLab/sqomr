@@ -337,9 +337,9 @@ class _BaseScoreDataset(Dataset):
     x = tokens[:-1]  # sos + tokens
     y = tokens[1:]    # tokens + eos
     
-    input_seq_len = len(x) - 1 # excluding sos
+    raw_seq_len = len(x) - 1 # excluding sos
     
-    if input_seq_len > self.max_sequence_length:
+    if raw_seq_len > self.max_sequence_length:
       x = x[:self.max_sequence_length]
       y = y[:self.max_sequence_length]
     

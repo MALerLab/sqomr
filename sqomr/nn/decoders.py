@@ -84,7 +84,7 @@ class ZeusDecoder(nn.Module):
   def _greedy_inference(self, context:torch.Tensor):
     batch_size = context.shape[0]
     
-    outputs = torch.zeros(batch_size, self.max_length).to(self.device)
+    outputs = torch.zeros(batch_size, self.max_length).to(device=self.device, dtype=torch.long)
     is_ended = torch.zeros(batch_size).to(self.device, dtype=torch.bool)
     
     # decoder initial states
