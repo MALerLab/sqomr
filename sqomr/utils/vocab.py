@@ -262,7 +262,7 @@ class KERNVocab(LMXVocab):
     """
     krn_str: kern formatted file as a single string
     """
-    words = self.parse_kern(krn_str, remove_stem_directions=remove_stem_directions)
+    words = self.parse_krn(krn_str, remove_stem_directions=remove_stem_directions)
     words = [self.sos_token] + words + [self.eos_token]
 
     encoded = []
@@ -446,6 +446,8 @@ class ABCBPEVocab:
     """
     abc_str = eabc_to_abc(abc_str)
     encoded = self.tokenizer.encode(abc_str).ids
+    
+    encoded = [self.sos_idx] + encoded + [self.eos_idx]
     
     return encoded
   

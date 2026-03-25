@@ -4,6 +4,9 @@ from pathlib import Path
 from typing import Union, List
 
 import numpy as np
+import cv2
+
+from omegaconf import OmegaConf, DictConfig
 
 import torch
 import torch.nn.functional as F
@@ -95,6 +98,7 @@ def random_global_pixel_negation(img:torch.Tensor, p:float) -> torch.Tensor:
   
   return img
 
+
 def random_local_pixel_negation(img:torch.Tensor, p:float) -> torch.Tensor:
   mask = F.avg_pool2d(
     img.unsqueeze(0), 
@@ -138,3 +142,40 @@ def random_erosion_dilatation(img:torch.Tensor) -> torch.Tensor:
     img = torch.clamp(img + moved - 1, 0., 1.)
   
   return img
+
+
+def concat_images_vertically(
+  *,
+  images, 
+  config:DictConfig,
+  margin=10,
+):
+  gt_img, pred_img = images
+  
+  assert (
+    gt_img.shape[-1] == 3 and 
+    pred_img.shape[-1] == 3
+  ), f"Only RGB images are supported for concatenation but got images of shapes: {gt_img.shape}, {pred_img.shape}"
+  
+  gt_img = cv2.cvtColor(gt_img, cv2.COLOR_RGB2GRAY)
+  pred_img = cv2.cvtColor(pred_img, cv2.COLOR_RGB2GRAY)
+  
+  gt_h, gt_w = gt_img.shape[:2]
+  pred_h, pred_w = pred_img.shape[:2]
+  
+  tgt_h = 256
+  
+  gt_img = cv2.resize(gt_img, (int(gt_w * tgt_h / gt_h), tgt_h), interpolation=cv2.INTER_AREA)
+  pred_img = cv2.resize(pred_img, (int(pred_w * tgt_h / pred_h), tgt_h), interpolation=cv2.INTER_AREA)
+  
+  max_w = max(gt_img.shape[1], pred_img.shape[1])
+  
+  concat_img = np.ones((
+    tgt_h * 2 + margin,
+    max_w, 
+  ), dtype=np.uint8)
+  concat_img = concat_img * 255
+  concat_img[:tgt_h, :gt_img.shape[1]] = gt_img
+  concat_img[tgt_h+margin:tgt_h+margin+pred_img.shape[0], :pred_img.shape[1]] = pred_img
+  
+  return concat_img
