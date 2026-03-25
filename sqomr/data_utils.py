@@ -515,20 +515,20 @@ class OMRDataset(_BaseScoreDataset):
     
     if encoding == 'lmxe':
       lmxe = LMXEFile.load(token_path)
-      return ' '.join(lmxe.measures)
+      seq_str = ' '.join(lmxe.measures)
     
     elif 'krn' in encoding:
-      return token_path.read_text(encoding='utf-8')
+      seq_str = token_path.read_text(encoding='utf-8')
     
     elif 'abc' in encoding:
-      abc_str = token_path.read_text(encoding='utf-8')
+      seq_str = token_path.read_text(encoding='utf-8')
       if (
         self.data_config.sequence.variant == 'abcbpe' and 
         token_path.suffix == '.eabc'
       ):
-        abc_str = eabc_to_abc(abc_str)
-      
-      return abc_str
+        seq_str = eabc_to_abc(seq_str)
+    
+    return seq_str
 
 
 # For Inference
