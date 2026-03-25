@@ -31,13 +31,13 @@ def get_dataset(data_path:str|Path):
       assert all( Path(p).exists() for p in data ), "All paths in the .csv/.tsv file must be existing image files"
   
   elif data_path.is_dir():
-    data = list(data_path.rglob('*.png'))
-    data = [p for p in data]
+    data = data_path.rglob('*.png')
+    data = sorted(data)
   
   else:
     raise ValueError(f"Invalid data path: {data_path}. Must be a .csv file or a directory containing images.")
 
-  return datasets.OMRInferenceDataset(data_paths=data)
+  return datasets.OMRInferenceDataset(data_path_list=data)
 
 
 def generate_data_loader(config, dataset, vocab) -> DataLoader:
@@ -88,10 +88,16 @@ def load_model(config, vocab, pt_path):
 
 def parse_checkpoint_arg(
   wandb_dir:Path, 
-  checkpoint:str|int='latest'
+  checkpoint:str|int='latest',
+  best_model_metric:str='omr_ned'
 ) -> tuple[Path,int]:
   checkpoint_dir = wandb_dir / 'files' / 'checkpoints'
   glob_checkpoints = lambda ptr: checkpoint_dir.glob(ptr)
+  
+  if checkpoint == 'last':
+    pt_path = checkpoint_dir / f'{checkpoint}.pt'
+    if not pt_path.exists():
+      checkpoint = 'latest' # fallback to 'latest' if 'last' checkpoint not found
 
   if checkpoint == 'latest':
     # load latest checkpoint
@@ -100,12 +106,37 @@ def parse_checkpoint_arg(
     pt_path = list(pt_path)[-1] # largest iteration
     checkpoint = int(pt_path.stem.split('_')[0].replace('iter', ''))
   
-  elif 'best' in checkpoint:
+  elif checkpoint == 'best':
     pt_path = checkpoint_dir / f'{checkpoint}.pt'
+    
     if not pt_path.exists():
       pt_path = glob_checkpoints('*.pt')
-      pt_path = sorted(pt_path, key=lambda x:float(x.stem.split('_')[1].replace('loss', '')))
-      pt_path = list(pt_path)[0] # smallest loss
+      
+      def extract_metric_from_filename(p_p, metric_name=best_model_metric):
+        try:
+          metric_values = p_p.stem.split('_')[1:]
+          metric_part_idx = {
+            'validation_loss': 0,
+            'validation_acc': 1,
+            'omr_ned': 2,
+          }.get(metric_name, 0) # default to validation_loss
+          if metric_part_idx < len(metric_values):
+            metric_value = metric_values[metric_part_idx]
+            metric_value = metric_value.replace(metric_name, '')
+            return float(metric_value)
+          else:
+            return float('inf') # assign worst possible metric value if the expected metric part is missing
+          
+        except Exception as e:
+          print(f"Error extracting metric from filename {p_p.name}: {e}")
+          return float('inf') # assign worst possible metric value if extraction fails
+      
+      pt_path = sorted(
+        pt_path, 
+        key=extract_metric_from_filename,
+        reverse=(best_model_metric.endswith('acc'))
+      )
+      pt_path = list(pt_path)[0]
   
   else:
     checkpoint = int(checkpoint)
