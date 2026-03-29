@@ -15,6 +15,7 @@ from modules.lmxe.lmxe.LMXEFile import LMXEFile, merge_partwise_lmxes
 from modules.lmxe.lmxe.evaluation.omr_ned import calc_omr_ned
 
 from modules.omrdp.omrdp.utils.symbolic import inject_time_signatures
+from modules.omrdp.omrdp.utils.symbolic.abc import merge_partwise_abcs
 
 from sqomr.utils.inference import inference
 
@@ -420,101 +421,4 @@ def aggregate_omr_ned(
   
   summary.to_csv(output_path, index=False, sep='\t')
   
-  return output_path
-
-
-def merge_partwise_abcs(
-  partwise_paths:list[Path|str],
-  output_path:Path|str,
-) -> Path:
-  """Convert partwise ABC files into a single systemwise ABC file.
-
-  Each partwise file has the structure:
-  L:<unit>
-  M:<meter>
-  K:<key>
-  V:1 <clef>
-  V:1
-    <notes line(s)>
-
-  The systemwise output re-numbers voices (1..N) and adds a %%score header:
-  %%score [ 1 2 ... N ]
-  L:...
-  M:...
-  K:...
-  V:1 <clef1>
-  ...
-  V:N <clefN>
-  V:1
-    <notes1>
-  V:2
-    <notes2>
-  ...
-  """
-  partwise_paths = [
-    Path(p) 
-    for p in partwise_paths
-  ]
-  
-  output_path = Path(output_path)
-  
-  if not output_path.suffix:
-    output_path = output_path.with_suffix('.abc')
-
-  header_lines = None  # get headers line (L:, M:, K:) from the first part
-  voice_clefs = [] # clef strings e.g. ["treble", "treble", "alto", "bass"]
-  voice_notes = [] # list of note line lists (notes can span multiple lines)
-
-  for path in partwise_paths:
-    content = path.read_text()
-    lines = content.split('\n')
-    # Drop trailing empty string produced by a final newline
-    if lines and lines[-1] == '':
-      lines = lines[:-1]
-    
-    part_headers = []
-    part_clef = None
-    notes_start = None
-
-    for i, line in enumerate(lines):
-      s = line.strip()
-      if s.startswith(('L:', 'M:', 'K:')):
-        part_headers.append(line)
-      elif s.startswith('V:'):
-        tokens = s[2:].split()  # tokens after "V:"
-        if len(tokens) > 1:
-          # Voice declaration with clef: "V:1 treble"
-          part_clef = ' '.join(tokens[1:])
-        else:
-          # Voice notes marker: "V:1" — all remaining lines are notes
-          notes_start = i + 1
-
-    if header_lines is None:
-      header_lines = part_headers
-
-    voice_clefs.append(part_clef)
-    voice_notes.append(
-      lines[notes_start:] 
-      if notes_start is not None 
-      else []
-    )
-
-  n = len(partwise_paths)
-  score_nums = ' '.join(
-    str(i) 
-    for i in range(1, n + 1)
-  )
-
-  output_lines = [f"%%score [ {score_nums} ]"]
-  output_lines += header_lines
-  
-  for i, clef in enumerate(voice_clefs, start=1):
-    output_lines.append(f"V:{i} {clef}")
-  
-  for i, notes_lines in enumerate(voice_notes, start=1):
-    output_lines.append(f"V:{i}")
-    output_lines += notes_lines
-
-  output_path.write_text('\n'.join(output_lines) + '\n')
-
   return output_path
