@@ -32,4 +32,4 @@ python3 train.py \
   general.infer=true \
   general.debug=false \
   wandb_config=sqomr \
-  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.1, abcbpe, max:370, imgh:256, batch_size:${BATCH_SIZE}'" \
+  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.1, abcbpe, systemwise, max:370, imgh:256, batch_size:${BATCH_SIZE}'" \

@@ -4,15 +4,15 @@ export MODEL_TYPE=smt
 export LR=0.0001
 export SCHEDULER='not-using'
 export BATCH_SIZE=16
-export SEQ_TYPE=krn
-export SEQ_VARIANT=bekrn
-export MAX_SEQ_LEN=430
+export SEQ_TYPE=abc
+export SEQ_VARIANT=abcbpe
+export MAX_SEQ_LEN=160
 export LOG=false
-export EVAL_LAST=false
+export EVAL_LAST=true
 python3 train.py \
   data.debug=true \
-  data.debug_len=100 \
-  data=ossq_v2.3.0_256_partwise \
+  data.debug_len=1000 \
+  data=ossq_v2.3.1_256_partwise \
   data.sequence.type=$SEQ_TYPE \
   data.sequence.variant=$SEQ_VARIANT \
   nn_params=$MODEL_TYPE \
@@ -39,4 +39,4 @@ python3 train.py \
   general.infer=true \
   general.debug=true \
   wandb_config=sqomr \
-  "wandb_config.notes='[DEBUG] ${MODEL_TYPE}:256, ossq v2.3.0 ${SEQ_VARIANT}, partwise, max:${MAX_SEQ_LEN}, imgh:112'" \
+  "wandb_config.notes='[DEBUG] ${MODEL_TYPE}:256, ossq v2.3.1 ${SEQ_VARIANT}, partwise, max:${MAX_SEQ_LEN}, imgh:112'" \

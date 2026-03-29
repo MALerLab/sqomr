@@ -224,6 +224,7 @@ class TransformerDecoder(nn.Module):
     super().__init__()
     self.vocab = vocab
     self.max_length = max_length + 1  # +1 for start/end tokens
+    
     self.input_embedder = nn.Embedding(vocab.size, dim)
     self.emb_dropout = nn.Dropout(dropout)
     self.pos_enc = POS_ENC_BY_TYPES.get(pos_enc_type)(dim, self.max_length)
