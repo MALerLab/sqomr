@@ -203,7 +203,7 @@ def inference_and_calc_omr_ned(
     prediction_paths=[eval_path for tok_path, eval_path in pred_paths],
     ground_truth_paths=[eval_path for tok_path, eval_path in gt_paths],
     output_file_path=output_dir / 'omr_ned_results.tsv',
-    multi_threaded=True,
+    multi_process=True,
   )
   
   if level == 'partwise':
