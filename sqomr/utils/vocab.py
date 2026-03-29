@@ -312,6 +312,7 @@ class EABCVocab(LMXVocab):
       'abc': default ABC
       'eabc': extended ABC with pitch+octave+duration combined
       'beabc': basic extended ABC with only pitch+octave combined
+      'cabc': char-level ABC (each character is a token)
     """
     super().__init__(
       entire_strs=entire_strs, 
