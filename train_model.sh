@@ -25,7 +25,6 @@ python3 train.py \
   general.num_workers=8 \
   general.prefetch_factor=1 \
   general.log=true \
-  general.infer=true \
   general.debug=false \
   wandb_config=sqomr \
   "wandb_config.notes='${MODEL_TYPE}:256, ${DATA_ALIAS}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, imgh:${IMG_HEIGHT}, batch_size:${BATCH_SIZE}'" \
