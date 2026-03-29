@@ -1,13 +1,8 @@
-export PYTHONPATH=./modules:$PYTHONPATH
-export CUDA_VISIBLE_DEVICES=0
-export MODEL_TYPE=zeus
-export LR=0.001
-export SCHEDULER='cosinelr'
-export BATCH_SIZE=64
+echo "${MODEL_TYPE}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, batch:${BATCH_SIZE}"
 python3 train.py \
-  data=ossq_v2.3.1_256 \
-  data.sequence.type=abc \
-  data.sequence.variant=abcbpe \
+  data=$DATA \
+  data.sequence.type=$SEQ_TYPE \
+  data.sequence.variant=$SEQ_VARIANT \
   nn_params=$MODEL_TYPE \
   train_params.initial_lr=$LR \
   train_params.max_lr="${LR}5" \
@@ -15,12 +10,13 @@ python3 train.py \
   train_params.batch_size=${BATCH_SIZE} \
   train_params.num_iter=100000 \
   train_params.num_iter_per_validation=1000 \
-  train_params.num_iter_per_inference=20000 \
-  train_params.num_iter_per_checkpoint=10000 \
-  inference_params.n_inference=64 \
+  train_params.num_cycle_per_validation_infer=5 \
+  train_params.num_cycle_per_checkpoint=5 \
+  train_params.best_model_metric=omr_ned \
+  train_params.max_sequence_length=$MAX_SEQ_LEN \
   inference_params.n_inference_log=4 \
-  train_params.max_sequence_length=370 \
-  nn_params.encoder_params.cnn_stack.input_height=256 \
+  eval_params.max_workers=$MAX_WORKERS \
+  nn_params.encoder_params.cnn_stack.input_height=${IMG_HEIGHT} \
   nn_params.encoder_params.pos_enc_length=500 \
   nn_params.encoder_params.model_dim=256 \
   nn_params.decoder_params.model_dim=256 \
@@ -32,4 +28,4 @@ python3 train.py \
   general.infer=true \
   general.debug=false \
   wandb_config=sqomr \
-  "wandb_config.notes='${MODEL_TYPE}:256, ossq v2.3.1, abcbpe, systemwise, max:370, imgh:256, batch_size:${BATCH_SIZE}'" \
+  "wandb_config.notes='${MODEL_TYPE}:256, ${DATA_ALIAS}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, imgh:${IMG_HEIGHT}, batch_size:${BATCH_SIZE}'" \
