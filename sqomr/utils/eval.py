@@ -14,6 +14,8 @@ from modules.lmxe.lmxe import delinearize_lmxe
 from modules.lmxe.lmxe.LMXEFile import LMXEFile, merge_partwise_lmxes
 from modules.lmxe.lmxe.evaluation.omr_ned import calc_omr_ned
 
+from modules.omrdp.omrdp.utils.symbolic import inject_time_signatures
+
 from sqomr.utils.inference import inference
 
 
@@ -150,6 +152,7 @@ def inference_and_calc_omr_ned(
     
     img_type = image_path.parent.parent.stem # { synthetic, scanned }
     seg_id = gt_path.stem # <sqid>:<page_idx>:<system_idx>[:<part_idx>]
+    
     if include_image_type_in_seg_id:
       seg_id = f"{img_type}:{seg_id}"
     seg_fname = f"{seg_id}.{encoding}"
@@ -166,6 +169,8 @@ def inference_and_calc_omr_ned(
     gt_eval_path = gt_path
     if encoding == 'lmxe':
       gt_eval_path = gt_eval_path.with_suffix('.musicxml')
+    else: # for krn and abc, use time-signature injected version
+      gt_eval_path = gt_eval_path.with_name(f"{gt_path.stem}_with_time.{gt_path.suffix}") 
     gt_path = ( gt_path, gt_eval_path )
     gt_paths.append(gt_path)
     
@@ -173,6 +178,8 @@ def inference_and_calc_omr_ned(
     pred_eval_path = pred_path
     if encoding == 'lmxe':
       pred_eval_path = pred_eval_path.with_suffix('.musicxml')
+    else: # for krn and abc, use time-signature injected version
+      pred_eval_path = pred_eval_path.with_name(f"{pred_path.stem}_with_time.{pred_path.suffix}")
     pred_path = ( pred_path, pred_eval_path )
     pred_paths.append(pred_path)
     
@@ -188,8 +195,16 @@ def inference_and_calc_omr_ned(
         musicxml.write(eval_path)
       
       else:
-        with open(tok_path, 'w', encoding='utf-8') as f:
-          f.write(decoded)
+        tok_path.write_text(decoded, encoding='utf-8')
+        
+        seg_metadata_path = dataset.get_metadata_path(data_idx)
+        decoded_with_time = inject_time_signatures(
+          encoding,
+          decoded, 
+          level,
+          seg_metadata_path,
+        )
+        eval_path.write_text(decoded_with_time, encoding='utf-8')
   
   nomdiff_mean = (
     sum([nomdiff for _, nomdiff in nomdiff_list]) / len(nomdiff_list) 

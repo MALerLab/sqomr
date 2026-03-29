@@ -276,6 +276,19 @@ class _BaseScoreDataset(Dataset):
     sequence = self._load_sequence(sequence_path)
     
     return img, sequence
+  
+  
+  def get_metadata_path(self, idx):
+    _, sequence_path = self.data_path_list[idx]
+    # <dataset_path>/<composer>/<set>/<encoding>/<img_type>/<level>/<seg_id>.<ext>
+    score_dir = sequence_path.parents[3] # <dataset_path>/<composer>/<set>
+    img_type = sequence_path.parents[1].stem # {synthetic, scanned}
+    seg_level = sequence_path.parents[0].stem # {partwise, systemwise}
+    seg_id = sequence_path.stem # <sqid>:<page_idx>:<system_idx>[:<part_idx>]
+    
+    metadata_path = score_dir / 'metadata' / img_type / seg_level / f'{score_dir.stem}.yaml'
+    
+    return metadata_path
 
 
   def get_data_path(self, idx):

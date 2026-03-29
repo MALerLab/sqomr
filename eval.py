@@ -1,19 +1,12 @@
-import sys
 from pathlib import Path
 import shutil
 import argparse
-import multiprocessing
 
-from collections import Counter, defaultdict
 from types import SimpleNamespace
 
-import csv
 import pandas as pd
 
-from modules.lmxe.lmxe.LMXEFile import LMXEFile, LMXEMetadata, merge_partwise_lmxes
-from modules.lmxe.lmxe import delinearize_lmxe
-from modules.lmxe.lmxe.evaluation import calc_ser_metric, TEDn_lmx_xml, calc_omr_ned
-from modules.lmxe.lmxe.utils import split_tokens_by_key_token, single_line_to_multi_line_lmxe
+from modules.lmxe.lmxe.evaluation import calc_ser_metric
 
 from sqomr import datasets
 from sqomr.utils.train import load_config
