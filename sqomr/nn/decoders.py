@@ -84,7 +84,10 @@ class ZeusDecoder(nn.Module):
   def _greedy_inference(self, context:torch.Tensor):
     batch_size = context.shape[0]
     
-    outputs = torch.zeros(batch_size, self.max_length).to(device=self.device, dtype=torch.long)
+    outputs = torch.zeros(batch_size, self.max_length).to(
+      device=self.device,
+      dtype=torch.long
+    )
     is_ended = torch.zeros(batch_size).to(self.device, dtype=torch.bool)
     
     # decoder initial states
@@ -221,6 +224,7 @@ class TransformerDecoder(nn.Module):
     super().__init__()
     self.vocab = vocab
     self.max_length = max_length + 1  # +1 for start/end tokens
+    
     self.input_embedder = nn.Embedding(vocab.size, dim)
     self.emb_dropout = nn.Dropout(dropout)
     self.pos_enc = POS_ENC_BY_TYPES.get(pos_enc_type)(dim, self.max_length)

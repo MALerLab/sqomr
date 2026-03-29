@@ -1,10 +1,8 @@
 import time
 import warnings
-import subprocess
-from types import SimpleNamespace
 from pathlib import Path
-import shutil
-from collections import defaultdict, Counter
+from collections import defaultdict
+import operator
 
 import csv
 
@@ -12,37 +10,40 @@ import numpy as np
 import cv2
 
 import torch
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader
 
 import wandb
 from tqdm.auto import tqdm
 
-import converter21 as c21
-from music21 import converter
-
-from . import data_utils
-from .vocab_utils import LMXVocab
-from .model_zoo import OMRModel
-from .train_utils import (
-  remove_consecutive_duplicates, 
-  get_data_id_from_image_path,
-  crop_white_space,
-  make_background_white,
-  concat_images_vertically,
-  count_measures, 
-  sum_partwise_omr_ned,
-)
-
-from modules.lmxe.lmxe import delinearize_lmxe
-from modules.lmxe.lmxe.utils import split_tokens_by_key_token, single_line_to_multi_line_lmxe
-from modules.lmxe.lmxe.evaluation import calc_omr_ned
-from modules.lmxe.lmxe.LMXEFile import LMXEFile, LMXEMetadata
+from modules.lmxe.lmxe.LMXEFile import LMXEFile
 from modules.lmxe.lmxe.symbolic.MxlFile import MusicXMLFile
 
 from modules.omrdp.omrdp.utils.musescore import run_musescore_converter
+from modules.omrdp.omrdp.utils.image import (
+  crop_white_space,
+  make_background_white,
+)
 
+from sqomr import datasets
+from sqomr.utils.vocab import LMXVocab
+from sqomr.model_zoo import OMRModel
+from sqomr.utils import data as data_utils
+from sqomr.utils.image import concat_images_vertically
+from sqomr.utils.eval import (
+  inference_and_calc_omr_ned,
+  count_measures,
+  get_data_id_from_image_path,
+)
 
 warnings.filterwarnings('ignore', module='music21.*')
+
+BEST_MODEL_METRIC = {
+  'omr_ned', 'validation_loss', 'validation_acc'
+}
+
+VALIDATION_MODE = {
+  'tf', 'infer'
+}
 
 
 class Trainer:
@@ -79,49 +80,42 @@ class Trainer:
     self.config = config
 
     self.log = config.general.log
-    self.infer = config.general.infer
-    
     self.wandb_run = wandb_run
-
-    self.train_loader = self.generate_data_loader(train_set, shuffle=True, drop_last=True)
-    self.valid_loader = self.generate_data_loader(valid_set, shuffle=False, drop_last=False)
-
+    
     self.save_dir = Path(save_dir)
     self.save_dir.mkdir(exist_ok=True, parents=True)
-
-    if self.infer:
-      self.valid_out_dir = self.save_dir.parent / 'valid_out'
-      self.valid_out_dir.mkdir(exist_ok=True, parents=True)
+    
+    self.valid_out_dir = self.save_dir.parent / 'valid_out'
+    self.valid_out_dir.mkdir(exist_ok=True, parents=True)
     
     self.device = config.train_params.device
     self.model.to(self.device)
-
+    
     self.use_fp16 = use_fp16
     if use_fp16:
-      self.scaler = torch.cuda.amp.GradScaler()
+      self.scaler = torch.amp.GradScaler(device=self.device)
     
     self.max_length = max_length
     self.grad_clip = config.train_params.grad_clip
     
     self.num_iter_per_train_log = config.train_params.num_iter_per_train_log
-    self.num_iter_per_validation = config.train_params.num_iter_per_validation
-    self.num_iter_per_inference = config.train_params.num_iter_per_inference
-    self.num_iter_per_checkpoint = config.train_params.num_iter_per_checkpoint
+    self.num_iter_per_validation_tf = config.train_params.num_iter_per_validation_tf
+    self.num_cycle_per_validation_infer = config.train_params.num_cycle_per_validation_infer
+    self.num_cycle_per_checkpoint = config.train_params.num_cycle_per_checkpoint
     
     self.num_batch_per_iter = config.train_params.num_batch_per_iter
     
-    self.n_inference = config.inference_params.n_inference
-    self.beam_size = config.inference_params.get('beam_size', 1)
+    self.train_loader = self.generate_data_loader(train_set, shuffle=True, drop_last=True)
+    self.valid_loader = self.generate_data_loader(valid_set, shuffle=False, drop_last=False)
     
-    self.infer_table = None
-    if self.wandb_run and self.log and self.infer:
-      self.infer_table = wandb.Table(columns=['iter_cnt', 'data_id', 'OMR-NED', 'NoMDiff', 'Pred', 'GT'])
+    self.best_model_metric_name = self.config.train_params.get('best_model_metric', 'validation_loss')
     
-    self.training_loss = []
-    self.validation_loss = []
-    self.validation_acc = []
+    if self.best_model_metric_name not in BEST_MODEL_METRIC:
+      raise ValueError(f"best_model_metric must be one of {BEST_MODEL_METRIC}")
     
-    self.best_valid_loss = 100
+    self.best_model_metric = 100
+    if self.best_model_metric_name == 'validation_acc':
+      self.best_model_metric = 0
     
     self.log_times = config.general.log_times
     
@@ -129,6 +123,10 @@ class Trainer:
     if self.log_times:
       self.time_log_file = open(self.save_dir.parent / 'train_time.log', 'a')
       print("iter_cnt,batch_time,batch_width,forward_time,backward_time", file=self.time_log_file)
+    
+    # initiallize data loaders
+    self.train_loader = self.generate_data_loader(train_set, shuffle=True, drop_last=True)
+    self.valid_loader = self.generate_data_loader(valid_set, shuffle=False, drop_last=False)
   
   
   def save_model(self, path):
@@ -180,6 +178,7 @@ class Trainer:
     
     for iter_cnt in tqdm(range(current_iter, num_iters)):
       iter_cnt += 1 # 1-indexed
+      self.iter_cnt = iter_cnt
       
       self.model.train()
       start_time = time.time()
@@ -258,30 +257,46 @@ class Trainer:
       
       loss_dict = self._rename_dict(loss_dict, 'train')
       
-      if self.log and iter_cnt % self.num_iter_per_train_log == 0:
+      do_log = iter_cnt % self.num_iter_per_train_log == 0
+      if self.log and do_log:
         self.wandb_run.log(loss_dict, step=iter_cnt)
       
-      if iter_cnt % self.num_iter_per_validation == 0:
-        self.model.eval()
-        validation_metric_dict = self.validate()
-        validation_loss = validation_metric_dict['loss']
-        validation_metric_dict = self._rename_dict(validation_metric_dict, 'valid')
-
-        if validation_loss < self.best_valid_loss:
-          self.best_valid_loss = validation_loss
-          self.save_model(self.save_dir / f'best.pt')
-          print(f"Best validation loss {validation_loss:.4f} model checkpoint saved at {self.save_dir / 'best.pt'}")
-
-        if self.log:
-          self.wandb_run.log(validation_metric_dict, step=iter_cnt)
-        
-      if self.infer and iter_cnt % self.num_iter_per_inference == 0:
-        self.model.eval()
-        self.inference_and_log(iter_cnt)
+      # validation
+      self.model.eval()
+      do_tf_validation = iter_cnt % self.num_iter_per_validation_tf == 0
+      do_infer_validation = (iter_cnt * self.num_cycle_per_validation_infer) % self.num_iter_per_validation_infer == 0
+      do_save_checkpoint = (iter_cnt * self.num_cycle_per_checkpoint) % self.num_iter_per_checkpoint == 0
       
-      if iter_cnt % self.num_iter_per_checkpoint == 0:
-        self.save_model(self.save_dir / f'iter{iter_cnt}_loss{validation_loss:.4f}.pt')
-        print(f"Checkpoint : {iter_cnt}-th iter : valid loss {validation_loss:.4f} : {self.save_dir / f'iter{iter_cnt}_loss{validation_loss:.4f}.pt'}")
+      if do_tf_validation:
+        tf_valid_metric:dict = self.validate(mode='tf')
+        
+        if self.best_model_metric_name == 'validation_loss':
+          self._save_best_model_checkpoint(tf_valid_metric['total'], iter_cnt)
+        elif self.best_model_metric_name == 'validation_acc':
+          self._save_best_model_checkpoint(tf_valid_metric['acc'], iter_cnt)
+
+        tf_valid_metric:dict = self._rename_dict(tf_valid_metric, 'valid')
+        
+        if self.log:
+          self.wandb_run.log(tf_valid_metric, step=iter_cnt)
+        
+      if do_infer_validation:
+        infer_valid_metric:dict = self.validate(mode='infer')
+        
+        if self.best_model_metric_name == 'omr_ned':
+          self._save_best_model_checkpoint(infer_valid_metric['omr_ned_micro'], iter_cnt)
+        
+        infer_valid_metric:dict = self._rename_dict(infer_valid_metric, 'valid.inf')
+        
+        if self.log:
+          self.wandb_run.log(infer_valid_metric, step=iter_cnt)
+      
+      if do_save_checkpoint:
+        checkpoint_fname = f'iter{iter_cnt}'
+        checkpoint_fname += f"_loss{tf_valid_metric['total']:.4f}" if do_tf_validation else ''
+        checkpoint_fname += f"_acc{tf_valid_metric['acc']:.4f}" if do_tf_validation else ''
+        checkpoint_fname += f"_omrned{infer_valid_metric['omr_ned']:.4f}" if do_infer_validation else ''
+        self.save_model(self.save_dir / f'{checkpoint_fname}.pt')
     
     # close time log file
     if self.log_times:
@@ -310,28 +325,40 @@ class Trainer:
     loss_dict = { 'total': loss.item() }
     
     return loss, logits, loss_dict
-  
-  
-  def _get_num_correct_guess_from_logits(self, logits, token_mask, target):
-    probs = torch.softmax(logits, dim=-1)
-    prob_with_mask = torch.argmax(probs, dim=-1) * token_mask
-    shifted_tgt_with_mask = target * token_mask
-    num_correct_guess = torch.sum(prob_with_mask == shifted_tgt_with_mask) - torch.sum(token_mask == 0)
-    num_correct_guess = num_correct_guess.item()
+
+
+  def validate(
+    self,
+    *,
+    mode, # 'tf' or 'infer'
+    external_loader=None
+  ):
     
-    return num_correct_guess
-
-
-  @torch.inference_mode()
-  def validate(self, external_loader=None):
     if external_loader and isinstance(external_loader, DataLoader):
       loader = external_loader
       print('An external loader is used instead of Validation loader')
     else:
       loader = self.valid_loader
     
+    if mode == 'tf':
+      return self._validate_with_teacher_forcing(loader)
+    elif mode == 'infer':
+      return self._validate_with_inference(loader)
+  
+  
+  def _get_total_num_correct_guesses(self, logits, token_mask, target):
+    probs = torch.softmax(logits, dim=-1)
+    prob_with_mask = torch.argmax(probs, dim=-1) * token_mask
+    tgt_with_mask = target * token_mask
+    num_correct_guess = torch.sum(prob_with_mask == tgt_with_mask) - torch.sum(token_mask == 0)
+    num_correct_guess = num_correct_guess.item()
+    
+    return num_correct_guess
+  
+  
+  def _validate_with_teacher_forcing(self, loader):
     total_validation_loss = 0
-    total_num_correct_guess = 0
+    total_num_correct_guesses = 0
     total_num_tokens = 0
     validation_metric_dict = defaultdict(float)
     
@@ -347,7 +374,7 @@ class Trainer:
       
       total_validation_loss += validation_loss
       total_num_tokens += num_tokens
-      total_num_correct_guess += self._get_num_correct_guess_from_logits(logits, token_mask, target)
+      total_num_correct_guesses += self._get_total_num_correct_guesses(logits, token_mask, target)
       
       for key, value in loss_dict.items():
         validation_metric_dict[key] += value * num_tokens
@@ -355,10 +382,155 @@ class Trainer:
     for key in validation_metric_dict.keys():
       validation_metric_dict[key] /= total_num_tokens
     
-    validation_metric_dict['loss'] = total_validation_loss / total_num_tokens
-    validation_metric_dict['acc'] = total_num_correct_guess / total_num_tokens
+    validation_metric_dict['acc'] = total_num_correct_guesses / total_num_tokens
     
     return validation_metric_dict
+
+  
+  @torch.inference_mode()
+  def _validate_with_inference(self, loader):
+    encoding = self.config.data.sequence.type # {lmxe, krn, abc}
+    level = self.config.data.sequence.level # {partwise, systemwise}
+    
+    # save inferenced outputs and calculate OMR-NED
+    valid_inference_dir = (self.valid_out_dir/f'iter{self.iter_cnt}')
+    valid_inference_dir.mkdir(exist_ok=True, parents=True)
+    
+    omr_ned_metrics, nomdiff_mean = inference_and_calc_omr_ned(
+      config=self.config,
+      model=self.model,
+      vocab=self.vocab,
+      dataset=self.valid_set,
+      loader=loader,
+      device=self.device,
+      output_dir=valid_inference_dir,
+      include_image_type_in_seg_id=True,
+    )
+    
+    # wandb logging
+    log_dict = defaultdict(list)
+    log_dict['omr_ned_micro'] = omr_ned_metrics.micro_average_omr_ned
+    log_dict['nomdiff'] = nomdiff_mean
+    
+    num_inference_log = self.config.inference_params.n_inference_log
+    
+    with open(omr_ned_metrics.output_file_path, 'r') as f:
+      reader = csv.reader(f, delimiter='\t')
+      header = next(reader)
+      metrics = list(reader)
+    
+    log_dict['no_success'] = sum( int(row[0]) for row in metrics )
+    
+    log_table = wandb.Table(
+      columns=['iter_cnt', 'data_id', 'OMR-NED', 'NoMDiff', 'Pred', 'GT']
+    )
+    
+    metrics = metrics[:num_inference_log]
+    for sucess, image_path, gt_path, pred_path, _, omr_ned, *_ in tqdm(
+      metrics, 
+      desc="Preparing inference logs"
+    ):
+      gt_path = Path(gt_path)
+      pred_path = Path(pred_path)
+      data_id = get_data_id_from_image_path(
+        image_path=Path(image_path),
+        config=self.config,
+      )
+      
+      if int(sucess) == 0:
+        log_table.add_data(
+          self.iter_cnt, data_id, 
+          None, None, None, None
+        )
+        continue
+      
+      omr_ned = float(omr_ned)
+      gt_num_measures = count_measures(gt_path, encoding=encoding)
+      pred_num_measures = count_measures(pred_path, encoding=encoding)
+      nomdiff = pred_num_measures - gt_num_measures
+      
+      if encoding == 'lmxe':
+        gt = '\n'.join(
+          LMXEFile.load(
+            gt_path, 
+            include_metadata=False
+          ).measures
+        )
+        pred = '\n'.join(
+          LMXEFile.load(
+            pred_path, 
+            include_metadata=False
+          ).measures
+        )
+      elif encoding == 'krn':
+        gt_paths = gt_path.parent.glob(f"{gt_path.stem}:*.krn")
+        gt_paths = sorted(gt_paths)
+        gt = '\n\n'.join(
+          Path(p).read_text() 
+          for p in gt_paths
+        )
+        
+        pred_paths = pred_path.parent.glob(f"{pred_path.stem}:*.krn")
+        pred_paths = sorted(pred_paths)
+        pred = '\n\n'.join(
+          Path(p).read_text() 
+          for p in pred_paths
+        )
+      elif encoding == 'abc':
+        gt = gt_path.read_text()
+        pred = pred_path.read_text()
+      
+      log_table.add_data(
+        self.iter_cnt, data_id, 
+        float(omr_ned), nomdiff, pred, gt
+      )
+      
+      try:
+        pred_img = self._render_score_from_inferenced_outputs(
+          pred_path, 
+          encoding, 
+          self.iter_cnt, 
+          data_id
+        )
+        
+        gt_img = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
+        gt_img = cv2.cvtColor(gt_img, cv2.COLOR_GRAY2RGB)
+        gt_img = np.array(gt_img)
+        concat_img = concat_images_vertically(
+          images=(gt_img, pred_img),
+          margin=10,
+          config=self.config,
+        )
+        
+        cv2.imwrite(pred_path.with_suffix('.png'), concat_img)
+        
+      except Exception as e:
+        print(f"Inference: {self.iter_cnt}th iter: Error on rendering {data_id}: ")
+        print(e)
+        concat_img = np.zeros((10,10,3), dtype=np.uint8)
+      
+      
+      log_dict['pred_image'].append(
+        wandb.Image(
+          concat_img,
+          caption=f"{data_id}"
+        )
+      )
+    
+    log_dict['inference_sequences'] = log_table
+    
+    return log_dict
+  
+  
+  def _save_best_model_checkpoint(self, metric_value:float, iter_cnt:int):
+    op = operator.lt # a < b
+    if self.best_model_metric_name == 'validation_acc':
+      op = operator.gt # a > b
+    
+    if op(metric_value, self.best_model_metric):
+      self.best_model_metric = metric_value
+      self.save_model(self.save_dir / f'best.pt')
+      print(f"Best model checkpoint saved at iter {iter_cnt} with {self.best_model_metric_name}: {metric_value:.4f}")
 
 
   def _rename_dict(self, adict, prefix='train'):
@@ -368,16 +540,21 @@ class Trainer:
     return dict(adict)
 
 
-  def _render_score_from_inferenced_outputs(self, pred_path:Path|list[Path], encoding:str, iter_cnt, data_id):
+  def _render_score_from_inferenced_outputs(
+    self, 
+    pred_path:Path|list[Path], 
+    encoding:str,
+  ):
     # render image from decoded outputs
     pred_path = pred_path.with_suffix('.musicxml')
     
-    try:
-      if encoding != 'lmxe':
-        from music21 import stream, converter
-        import converter21 as c21
-        c21.register()
-        
+    if encoding != 'lmxe':
+      from music21 import stream, converter
+      import converter21 as c21
+      c21.register()
+      
+      # merge partwise kern outputs into single music21 score
+      if encoding == 'krn':
         pw_paths = pred_path.parent.glob(f"{pred_path.stem}*.{encoding}")
         pw_paths = sorted(pw_paths)
         
@@ -391,366 +568,56 @@ class Trainer:
           )
           part = part.parts[0]
           pw_score.append(part)
-        
-        pw_score.write('musicxml', pred_path)
-        musicxml = MusicXMLFile.load_musicxml(pred_path)
-        musicxml.strip_musicxml()
-        musicxml.remove_music21_defaults()
-        musicxml.write(pred_path)
-      
-      if not pred_path.exists():
-        raise FileNotFoundError(f"Predicted musicxml file not found: {pred_path}")
-      
-      # convert merged musicxml to mscx first,
-      # this step is necessary to render prediction in single-system layout
-      mscx_path = pred_path.with_suffix('.mscx')
-      run_musescore_converter(
-        pred_path,
-        mscx_path,
-        './single-system.mss',
-        ('--force', ''),
-      )
-      
-      # render mscx to png using MuseScore
-      run_musescore_converter(
-        mscx_path,
-        pred_path.with_suffix('.png'),
-        ('--force', ''),
-      )
-      
-      # select second image,
-      # first image is empty image w/ empty VBox
-      pred_img_paths = pred_path.parent.glob(f"{pred_path.stem}-*.png")
-      pred_img_paths = sorted(pred_img_paths)
-      pred_img_path = pred_img_paths[-1]
-      rendered_image = cv2.imread(
-        pred_img_path,
-        cv2.IMREAD_UNCHANGED
-      )
-      rendered_image = make_background_white(rendered_image)
-      rendered_image = crop_white_space(rendered_image, ratio=0.001)
-      cv2.imwrite(pred_path.with_suffix('.png'), rendered_image)
-      
-      for i_p in pred_img_paths:
-        i_p.unlink() # clean up intermediate images
-      
-      return rendered_image
     
-    except Exception as e:
-      print(f"Inference: {iter_cnt}th iter: Error on rendering {data_id}: ")
-      print(e)
-      
-      return None
-  
-
-  @torch.inference_mode()
-  def inference_and_log(self, iter_cnt):
-    self.model.eval()
-    
-    # is seq partwise? what seq type?
-    encoding = self.config.data.sequence.type # {lmxe, krn, abc}
-    level = self.config.data.sequence.level # {partwise, systemwise}
-    
-    num_inference = self.n_inference
-    
-    num_inference_log = self.config.inference_params.n_inference_log
-    
-    log_dict = defaultdict(list)
-    
-    inferenced_lmx_table = None
-    if self.infer_table:
-      inferenced_lmx_table = wandb.Table(
-        columns=self.infer_table.columns,
-        data=self.infer_table.data
-      )
-    
-    # get data id and infer tags
-    input_image_list = [] # list of (data_id, image_path)
-    for i in range(num_inference_log):
-      image_path, _ = self.valid_set.get_data_path(i)
-      # data_id: <composer/score>:<seg_id>
-      data_id = get_data_id_from_image_path(
-        image_path=image_path,
-        config=self.config,
-      )
-      
-      input_image_list.append( (data_id, image_path) )
-      
-      log_dict['input_image'].append(
-        wandb.Image(
-          self.valid_set.get_raw_data(i)[0].cpu().numpy(), 
-          caption=f"{data_id}"
+      # parse merged abc into music21 score
+      elif encoding == 'abc':
+        pw_score = converter.parse(
+          pred_path.with_suffix('.abc'),
+          forceSource=True,
+          acceptSyntaxErrors=True
         )
-      )
-    
-    # for partwise samples, 
-    # log the systemwise input image for reference
-    if level == 'partwise':
-      input_image_list_dedup = remove_consecutive_duplicates(
-        input_image_list,
-        get_item=lambda x: x[0], # dedupe by data_id only
-      )
       
-      log_dict['input_image'] = [
-        wandb.Image(
-          cv2.imread(
-            image_path.parent.parent / 'systemwise' / (data_id.split('/')[-1] +'.png'),
-            cv2.IMREAD_UNCHANGED
-          ),
-          caption=f"{data_id}"
-        )
-        for data_id, image_path in input_image_list_dedup
-      ]
+      # save abc/kern as musicxml
+      pw_score.write('musicxml', pred_path)
+      musicxml = MusicXMLFile.load_musicxml(pred_path)
+      musicxml.strip_musicxml()
+      musicxml.remove_music21_defaults()
+      musicxml.write(pred_path)
     
-    # get inference loader for batch inference
-    infer_set = Subset(self.valid_set, range(num_inference))
-    infer_loader = self.generate_data_loader(infer_set, shuffle=False, drop_last=False)
+    if not pred_path.exists():
+      raise FileNotFoundError(f"Predicted musicxml file not found: {pred_path}")
     
-    # batch inference lmx from input image
-    start_time = time.time()
-    total_gt = []
-    total_pred = []
-    for batch in infer_loader:
-      input_imgs, _, gt, *_ = batch
-      input_imgs = input_imgs.to(self.device)
-      pred = self.model.inference(input_img=input_imgs)
-      total_pred += pred.to('cpu', dtype=torch.long).tolist()
-      total_gt += gt.to(dtype=torch.long).tolist()
-    
-    print(f"Inference: {iter_cnt}th iter: Time: {time.time() - start_time:.4f}")
-    
-    # save inferenced lmx and calculate OMR-NED
-    valid_inference_dir = (self.valid_out_dir/f'iter{iter_cnt}')
-    valid_inference_dir.mkdir(exist_ok=True, parents=True)
-    
-    valid_inference_gt_dir = valid_inference_dir / 'gt'
-    valid_inference_gt_dir.mkdir(exist_ok=True)
-    valid_inference_pred_dir = valid_inference_dir / 'pred'
-    valid_inference_pred_dir.mkdir(exist_ok=True)
-    
-    start_time = time.time()
-    
-    image_paths = [] # list of image paths
-    gt_paths = [] # list of (lmx_path, musicxml_path)
-    pred_paths = [] # list of (lmx_path, musicxml_path)
-    nomdiff_list = []
-    table_data_temp = []
-    
-    for i in range(num_inference):
-      # get segment filename
-      image_path, gt_path = self.valid_set.get_data_path(i)
-      image_paths.append(image_path)
-      
-      data_type = image_path.parent.parent.stem # { synthetic, scanned }
-      seg_fname = ':'.join([data_type, gt_path.name])
-      if encoding != 'lmxe':
-        seg_fname = ':'.join([data_type, gt_path.stem+f'.{encoding}'])
-      
-      # decode ground truth
-      gt = total_gt[i]
-      gt_decoded = self.vocab.decode(gt)
-      
-      # decode infered outputs
-      pred = total_pred[i]
-      pred_decoded = self.vocab.decode(pred)
-      
-      # get number of measure differences
-      gt_num_measures = count_measures(gt_decoded, encoding=encoding)
-      pred_num_measures = count_measures(pred_decoded, encoding=encoding)
-      nomdiff = pred_num_measures - gt_num_measures
-      
-      nomdiff_list.append(abs(nomdiff))
-      
-      # convert single-line to multi-line LMXE
-      if encoding == 'lmxe':
-        gt_decoded = single_line_to_multi_line_lmxe(gt_decoded)
-        pred_decoded = single_line_to_multi_line_lmxe(pred_decoded)
-      
-      # save gt, pred
-      gt_path = valid_inference_gt_dir / seg_fname
-      gt_eval_path = gt_path
-      if encoding == 'lmxe':
-        gt_eval_path = gt_eval_path.with_suffix('.musicxml')
-      gt_path = ( gt_path, gt_eval_path )
-      gt_paths.append(gt_path)
-      
-      pred_path = valid_inference_pred_dir / seg_fname
-      pred_eval_path = pred_path
-      if encoding == 'lmxe':
-        pred_eval_path = pred_eval_path.with_suffix('.musicxml')
-      pred_path = ( pred_path, pred_eval_path )
-      pred_paths.append(pred_path)
-      
-      for (tok_fmt_path, eval_fmt_path), decoded in [ 
-        (gt_path, gt_decoded), 
-        (pred_path, pred_decoded) 
-      ]:
-        if encoding == 'lmxe':
-          measures = decoded.split('\n')
-          lmxe = LMXEFile(measures=measures)
-          lmxe.write(tok_fmt_path)
-          
-          musicxml = delinearize_lmxe(lmxe)
-          musicxml.write(eval_fmt_path)
-        
-        else: # TODO: for abc, implement save_multi_line_abc()
-          with open(tok_fmt_path, 'w', encoding='utf-8') as f:
-            f.write(decoded)
-      
-      if i < num_inference_log:
-        data_id = input_image_list[i][0]
-        table_data_temp.append( (iter_cnt, data_id, nomdiff, pred_decoded, gt_decoded) )
-    
-    # calculate OMR-NED, NoMDiff
-    nomdiff_mean = sum(nomdiff_list) / len(nomdiff_list)
-    
-    metrics = calc_omr_ned(
-      image_paths,
-      self.max_length,
-      [ eval_fmt_path for _, eval_fmt_path in pred_paths ], 
-      [ eval_fmt_path for _, eval_fmt_path in gt_paths ], 
-      valid_inference_dir / f'omr_ned.tsv',
+    # convert merged musicxml to mscx first,
+    # this step is necessary to render prediction in single-system layout
+    mscx_path = pred_path.with_suffix('.mscx')
+    run_musescore_converter(
+      pred_path,
+      mscx_path,
+      './single-system.mss',
+      ('--force', ''),
     )
     
-    # re-calc OMR-NED, NoMDiff system-wise
-    if level == 'partwise':
-      metrics = sum_partwise_omr_ned(
-        omr_ned_metrics=metrics, 
-        config=self.config,
-        seq_type=encoding,
-      )
-      
-      # merge table_data_temp accordingly
-      table_data_temp_dedups = defaultdict(lambda: [None, None, [], [], []])
-      for cnt, data_id, nomdiff, pred_lmx, gt_lmx in table_data_temp:
-        table_data_temp_dedups[data_id][0] = cnt
-        table_data_temp_dedups[data_id][1] = data_id
-        table_data_temp_dedups[data_id][2].append(nomdiff) 
-        table_data_temp_dedups[data_id][3].append(pred_lmx)
-        table_data_temp_dedups[data_id][4].append(gt_lmx)
-      
-      table_data_temp = list(table_data_temp_dedups.values())
-      del table_data_temp_dedups
-      
-      # re-calc nomdiff_mean
-      nomdiff_sum = 0
-      for _, _, nomdiff, *_ in table_data_temp:
-        nomdiff_sum += max(nomdiff)
-      
-      nomdiff_mean = nomdiff_sum / len(table_data_temp)
+    # render mscx to png using MuseScore
+    run_musescore_converter(
+      mscx_path,
+      pred_path.with_suffix('.png'),
+      ('--force', ''),
+    )
     
-    # save omr_ned summary log
-    log_path = valid_inference_dir / f'omr_ned_summary.txt'
-    with open(log_path, 'w') as log_file:
-      print(f"Evaluation results: Validation:{iter_cnt}", file=log_file)
-      print(f"OMR-NED Macro Avg: {metrics.macro_average_omr_ned:.4f}", file=log_file)
-      print(f"OMR-NED Micro Avg: {metrics.micro_average_omr_ned:.4f}", file=log_file)
-      print(f"Total Successful Samples: {metrics.total_num_success}", file=log_file)
-      print(f"Mean Difference of Number of Measures : {nomdiff_mean}", file=log_file)
-      print(f"Detailed results saved to: {metrics.output_file_path}", file=log_file)
+    # select second image,
+    # first image is empty image w/ empty VBox
+    pred_img_paths = pred_path.parent.glob(f"{pred_path.stem}-*.png")
+    pred_img_paths = sorted(pred_img_paths)
+    pred_img_path = pred_img_paths[-1]
+    rendered_image = cv2.imread(
+      pred_img_path,
+      cv2.IMREAD_UNCHANGED
+    )
+    rendered_image = make_background_white(rendered_image)
+    rendered_image = crop_white_space(rendered_image, ratio=0.001)
+    cv2.imwrite(pred_path.with_suffix('.png'), rendered_image)
     
+    for i_p in pred_img_paths:
+      i_p.unlink() # clean up intermediate images
     
-    # log inferenced lmx and metrics
-    with open(metrics.output_file_path, 'r', encoding='utf-8') as f:
-      reader = csv.reader(f, delimiter='\t')
-      header = next(reader)
-      rows = list(reader)[:num_inference_log]
-    
-    for idx, ((inter_cnt, data_id, nomdiff, pred_lmx, gt_lmx), row) in enumerate(zip(table_data_temp, rows)):
-      omr_ned = row[5]
-      
-      if level == 'partwise':
-        nomdiff = ','.join([ str(n) for n in nomdiff ])
-        
-        if encoding == 'lmxe':
-          pred_lmx = '\n'.join(
-            LMXEFile.load(Path(row[3])).measures
-          )
-          gt_lmx = '\n'.join(
-            LMXEFile.load(Path(row[2])).measures
-          )
-        
-        else: # TODO: for abc, implement merge_parwise_abc()
-          pred_path = Path(row[3])
-          if pred_path.exists():
-            pred_lmx = pred_path.read_text()
-          else:
-            pred_paths = pred_path.parent.glob(f"{pred_path.stem}*.krn")
-            pred_paths = sorted(pred_paths)
-            pred_lmx = '\n\n'.join(
-              Path(p).read_text()
-              for p in pred_paths
-            )
-          
-          gt_path = Path(row[2])
-          if gt_path.exists():
-            gt_lmx = gt_path.read_text()
-          else:
-            gt_paths = gt_path.parent.glob(f"{gt_path.stem}*.krn")
-            gt_paths = sorted(gt_paths)
-            gt_lmx = '\n\n'.join(
-              Path(p).read_text() 
-              for p in gt_paths
-            )
-      
-      
-      # render image from decoded outputs
-      pred_path = Path(row[3])
-      
-      pred_img = self._render_score_from_inferenced_outputs(
-        pred_path, 
-        encoding, 
-        inter_cnt, 
-        data_id
-      )
-      
-      if pred_img is not None:
-        gt_img = log_dict['input_image'][idx].image # PIL image
-        gt_img = gt_img.convert('RGB') # <Gray|RGB|RGBA> -> <RGB>
-        gt_img = np.array(gt_img)
-        concat_img = concat_images_vertically(
-          images=(gt_img, pred_img),
-          margin=10,
-          config=self.config,
-        )
-        
-      else: # if error occurs during rendering, log a blank image instead
-        concat_img = np.zeros((10,10,3), dtype=np.uint8)
-      
-      cv2.imwrite(pred_path.with_suffix('.png'), concat_img)
-      
-      log_dict['pred_image'].append(
-        wandb.Image(
-          concat_img,
-          caption=f"{data_id}"
-        )
-      )
-      
-      if inferenced_lmx_table:
-        inferenced_lmx_table.add_data(
-          inter_cnt,
-          data_id,
-          omr_ned,
-          nomdiff,
-          pred_lmx,
-          gt_lmx
-        )
-    
-    if self.log:
-      self.wandb_run.log(
-        {
-          'valid.inf.omr_ned_macro': metrics.macro_average_omr_ned,
-          'valid.inf.omr_ned_micro': metrics.micro_average_omr_ned,
-          'valid.inf.no_success': metrics.total_num_success,
-          'valid.inf.nomdiff': nomdiff_mean,
-        }, 
-        step=iter_cnt
-      )
-
-      self.wandb_run.log(log_dict, step=iter_cnt)
-
-      if inferenced_lmx_table:
-        self.wandb_run.log({"inferenced_lmx": inferenced_lmx_table})
-        self.infer_table = inferenced_lmx_table
-      
-      print(f"Inference: {iter_cnt}th iter: Log: Done")
+    return rendered_image
