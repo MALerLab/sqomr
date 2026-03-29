@@ -286,7 +286,7 @@ class _BaseScoreDataset(Dataset):
     seg_level = sequence_path.parents[0].stem # {partwise, systemwise}
     seg_id = sequence_path.stem # <sqid>:<page_idx>:<system_idx>[:<part_idx>]
     
-    metadata_path = score_dir / 'metadata' / img_type / seg_level / f'{score_dir.stem}.yaml'
+    metadata_path = score_dir / 'metadata' / img_type / seg_level / f'{seg_id}.yaml'
     
     return metadata_path
 
@@ -341,7 +341,7 @@ class OMRDataset(_BaseScoreDataset):
     
     if encoding == 'lmxe':
       lmxe = LMXEFile.load(token_path)
-      seq_str = lmxe.to_single_line_string()
+      seq_str = lmxe.to_single_line_str()
     
     elif 'krn' in encoding:
       seq_str = token_path.read_text(encoding='utf-8')
@@ -473,8 +473,18 @@ class _BaseDatasetMaker:
     encoding = self.data_config.sequence.type
     variant = self.data_config.sequence.variant
     VocabClass = VOCAB_DICT.get(encoding, LMXVocab)
+    
+    print(f"Initializing vocabulary for encoding: {encoding}, variant: {variant}")
+    
+    vocab_fn = self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt'
+    if variant == 'abcbpe':
+      vocab_fn = vocab_fn.with_suffix('.json')
+    
+    print(f"Loading vocabulary from {vocab_fn}")
+    assert vocab_fn.exists(), f"Vocabulary file not found: {vocab_fn}"
+    
     self.vocab = VocabClass(
-      vocab_txt_fn=self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt',
+      vocab_fn=vocab_fn,
       variant=variant,
       num_special_tokens=self.num_special_tokens,
     )

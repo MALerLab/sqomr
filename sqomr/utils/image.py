@@ -165,8 +165,16 @@ def concat_images_vertically(
   
   tgt_h = 256
   
-  gt_img = cv2.resize(gt_img, (int(gt_w * tgt_h / gt_h), tgt_h), interpolation=cv2.INTER_AREA)
-  pred_img = cv2.resize(pred_img, (int(pred_w * tgt_h / pred_h), tgt_h), interpolation=cv2.INTER_AREA)
+  gt_img = cv2.resize(
+    gt_img, 
+    (int(gt_w * tgt_h / gt_h), tgt_h), 
+    interpolation=cv2.INTER_AREA
+  )
+  pred_img = cv2.resize(
+    pred_img, 
+    (int(pred_w * tgt_h / pred_h), tgt_h), 
+    interpolation=cv2.INTER_AREA
+  )
   
   max_w = max(gt_img.shape[1], pred_img.shape[1])
   

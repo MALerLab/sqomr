@@ -14,14 +14,14 @@ train_params:
   batch_size: 64
   num_iter: 100000 # absolute iteration number
   num_iter_per_train_log: 10
-  num_iter_per_validation_tf: 1000 # absolute iteration number
+  num_iter_per_validation: 1000 # absolute iteration number
   # as cycle number, which is multiplied by num_iter_per_validation_tf to get absolute iteration number
   num_cycle_per_validation_infer: 5 # as cycle count
   num_cycle_per_checkpoint: 10 # as cycle count
 
   # metric to select best checkpoint
   # { 'omr_ned', 'validation_loss', 'validation_acc' }
-  best_metric_name: 'omr_ned'
+  best_model_metric: 'omr_ned'
 
   # Gradient Accumulation
   # 1: no accumulation
@@ -42,6 +42,9 @@ train_params:
 inference_params:
   # number of systems to infer,
   n_inference_log: 4
+
+eval_params:
+  max_workers: 8
 
 
 general:

@@ -175,8 +175,8 @@ def main(config: DictConfig):
     'type', 
     'success_rate',
     'omr_ned',
-    'gt_num_syms',
-    'pred_num_syms',
+    'gt_numsyms',
+    'pred_numsyms',
     'omr_edit_distance',
     'clef',
     'keysig',
@@ -212,6 +212,8 @@ def main(config: DictConfig):
       checkpoint='best',
       data_split=f'test_{t}',
       max_length=config.train_params.max_sequence_length,
+      batch_size=config.train_params.batch_size,
+      beam_size=1,
     )
     for t in test_splits
     if t

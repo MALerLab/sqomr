@@ -62,10 +62,20 @@ def count_measures(
   *,
   seq:Path|str, 
   encoding,
+  level,
 ):
   if isinstance(seq, Path):
     if encoding == 'lmxe':
       seq = LMXEFile.load(seq, include_metadata=False).to_single_line_str()
+    elif encoding == 'krn':
+      if level == 'systemwise':
+        seq = seq.read_text()
+      elif level == 'partwise':
+        seq = seq.parent.glob(f"{seq.stem}:*.krn")
+        seq = [
+          p.read_text()
+          for p in seq
+        ]
     else:
       seq = seq.read_text()
   
@@ -73,11 +83,22 @@ def count_measures(
     return Counter(seq.split())['measure']
   
   elif encoding == 'krn':
-    return len([
-      l
-      for l in seq.split('\n')
-      if set(l.split('\t')) == {'='}
-    ]) - 1 # exclude last measure line
+    if level == 'systemwise':
+      return len([
+        l
+        for l in seq.split('\n')
+        if set(l.split('\t')) == {'='}
+      ]) - 1 # exclude last measure line
+    elif level == 'partwise':
+      measure_counts = []
+      for part in seq:
+        m_cnt = len([
+          l
+          for l in part.split('\n')
+          if set(l.split('\t')) == {'='}
+        ]) - 1 # exclude last measure line
+        measure_counts.append(m_cnt)
+      return max(measure_counts) if len(measure_counts) > 0 else 0
   
   elif encoding == 'abc':
     lines = seq.split('\n')
@@ -158,8 +179,16 @@ def inference_and_calc_omr_ned(
       seg_id = f"{img_type}:{seg_id}"
     seg_fname = f"{seg_id}.{encoding}"
     
-    gt_num_measures = count_measures(gt, encoding=encoding)
-    pred_num_measures = count_measures(pred, encoding=encoding)
+    gt_num_measures = count_measures(
+      seq=gt, 
+      encoding=encoding,
+      level=level,
+    )
+    pred_num_measures = count_measures(
+      seq=pred, 
+      encoding=encoding,
+      level=level,
+    )
     nomdiff = pred_num_measures - gt_num_measures
     
     nomdiff_list.append((
@@ -215,11 +244,12 @@ def inference_and_calc_omr_ned(
   
   omr_ned_metrics:SimpleNamespace = calc_omr_ned(
     image_paths=image_paths,
-    max_length=config.data.sequence.max_length,
+    max_length=config.train_params.max_sequence_length,
     prediction_paths=[eval_path for tok_path, eval_path in pred_paths],
     ground_truth_paths=[eval_path for tok_path, eval_path in gt_paths],
     output_file_path=output_dir / 'omr_ned_results.tsv',
     multi_process=True,
+    max_workers=config.eval_params.max_workers,
   )
   
   if level == 'partwise':
@@ -321,14 +351,14 @@ def sum_partwise_omr_ned(
         )
     
     # row[4]: max seq len
-    max_seq_len = int(col_groups[header2idx['max_seq_len']][0])
+    max_seq_len = int(col_groups[header2idx['max_length']][0])
     row.append( max_seq_len )
     
     # row[5]: placeholder for omr_ned
     row.append(0)
     
     # row[6:]: sum of numsyms, num_success per sym type
-    for cols in col_groups[header2idx['numsyms']:]:
+    for cols in col_groups[header2idx['gt_numsyms']:]:
       summed = sum( 
         int(c) 
         for c in cols 
@@ -338,8 +368,8 @@ def sum_partwise_omr_ned(
     
     if row[header2idx['success']]:
       row[header2idx['omr_ned']] = (
-        row[header2idx['edit_distance']] / (row[header2idx['numsyms']] + row[header2idx['num_success']])
-      ) if (row[header2idx['numsyms']] + row[header2idx['num_success']]) > 0 else 1.
+        row[header2idx['omr_edit_distance']] / (row[header2idx['gt_numsyms']] + row[header2idx['pred_numsyms']])
+      ) if (row[header2idx['gt_numsyms']] + row[header2idx['pred_numsyms']]) > 0 else 1.
     else:
       row[header2idx['omr_ned']] = None
     
@@ -357,12 +387,12 @@ def sum_partwise_omr_ned(
     if row[header2idx['success']]
   ])
   total_numsyms = sum([ 
-    row[header2idx['numsyms']] + row[header2idx['num_success']] 
+    row[header2idx['gt_numsyms']] + row[header2idx['pred_numsyms']] 
     for row in merged_rows 
     if row[header2idx['success']]
   ])
   total_edit_distance = sum([
-    row[header2idx['edit_distance']]
+    row[header2idx['omr_edit_distance']]
     for row in merged_rows
     if row[header2idx['success']]
   ])

@@ -99,7 +99,7 @@ class Trainer:
     self.grad_clip = config.train_params.grad_clip
     
     self.num_iter_per_train_log = config.train_params.num_iter_per_train_log
-    self.num_iter_per_validation_tf = config.train_params.num_iter_per_validation_tf
+    self.num_iter_per_validation = config.train_params.num_iter_per_validation
     self.num_cycle_per_validation_infer = config.train_params.num_cycle_per_validation_infer
     self.num_cycle_per_checkpoint = config.train_params.num_cycle_per_checkpoint
     
@@ -248,7 +248,7 @@ class Trainer:
         self.optimizer.step()
     
       self.optimizer.zero_grad()
-    
+      
       if self.scheduler is not None:
         self.scheduler.step()
     
@@ -263,9 +263,9 @@ class Trainer:
       
       # validation
       self.model.eval()
-      do_tf_validation = iter_cnt % self.num_iter_per_validation_tf == 0
-      do_infer_validation = (iter_cnt * self.num_cycle_per_validation_infer) % self.num_iter_per_validation_infer == 0
-      do_save_checkpoint = (iter_cnt * self.num_cycle_per_checkpoint) % self.num_iter_per_checkpoint == 0
+      do_tf_validation = iter_cnt % self.num_iter_per_validation == 0
+      do_infer_validation = iter_cnt % (self.num_cycle_per_validation_infer * self.num_iter_per_validation) == 0
+      do_save_checkpoint = iter_cnt % (self.num_cycle_per_checkpoint * self.num_iter_per_validation) == 0
       
       if do_tf_validation:
         tf_valid_metric:dict = self.validate(mode='tf')
@@ -293,9 +293,9 @@ class Trainer:
       
       if do_save_checkpoint:
         checkpoint_fname = f'iter{iter_cnt}'
-        checkpoint_fname += f"_loss{tf_valid_metric['total']:.4f}" if do_tf_validation else ''
-        checkpoint_fname += f"_acc{tf_valid_metric['acc']:.4f}" if do_tf_validation else ''
-        checkpoint_fname += f"_omrned{infer_valid_metric['omr_ned']:.4f}" if do_infer_validation else ''
+        checkpoint_fname += f"_loss{tf_valid_metric['valid.total']:.4f}" if do_tf_validation else ''
+        checkpoint_fname += f"_acc{tf_valid_metric['valid.acc']:.4f}" if do_tf_validation else ''
+        checkpoint_fname += f"_omrned{infer_valid_metric['valid.inf.omr_ned_micro']:.4f}" if do_infer_validation else ''
         self.save_model(self.save_dir / f'{checkpoint_fname}.pt')
     
     # close time log file
@@ -379,7 +379,7 @@ class Trainer:
       for key, value in loss_dict.items():
         validation_metric_dict[key] += value * num_tokens
     
-    for key in validation_metric_dict.keys():
+    for key in loss_dict.keys():
       validation_metric_dict[key] /= total_num_tokens
     
     validation_metric_dict['acc'] = total_num_correct_guesses / total_num_tokens
@@ -445,8 +445,16 @@ class Trainer:
         continue
       
       omr_ned = float(omr_ned)
-      gt_num_measures = count_measures(gt_path, encoding=encoding)
-      pred_num_measures = count_measures(pred_path, encoding=encoding)
+      gt_num_measures = count_measures(
+        seq=gt_path, 
+        encoding=encoding,
+        level=level,
+      )
+      pred_num_measures = count_measures(
+        seq=pred_path, 
+        encoding=encoding,
+        level=level,
+      )
       nomdiff = pred_num_measures - gt_num_measures
       
       if encoding == 'lmxe':
@@ -488,14 +496,12 @@ class Trainer:
       try:
         pred_img = self._render_score_from_inferenced_outputs(
           pred_path, 
-          encoding, 
-          self.iter_cnt, 
-          data_id
+          encoding,
         )
         
         gt_img = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
-        gt_img = cv2.cvtColor(gt_img, cv2.COLOR_GRAY2RGB)
-        gt_img = np.array(gt_img)
+        if gt_img.shape[-1] == 1:
+          gt_img = cv2.cvtColor(gt_img, cv2.COLOR_GRAY2RGB)
         concat_img = concat_images_vertically(
           images=(gt_img, pred_img),
           margin=10,
