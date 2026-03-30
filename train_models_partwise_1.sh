@@ -18,7 +18,7 @@ export LR=0.001
 export SCHEDULER='cosinelr'
 ./train_model.sh
 export MODEL_TYPE='smt'
-export LR=0.001
+export LR=0.0001
 export SCHEDULER='not-using'
 ./train_model.sh
 # ABC-Char
@@ -30,7 +30,7 @@ export LR=0.001
 export SCHEDULER='cosinelr'
 ./train_model.sh
 export MODEL_TYPE='smt'
-export LR=0.001
+export LR=0.0001
 export SCHEDULER='not-using'
 ./train_model.sh
 # # 
@@ -44,7 +44,7 @@ export SCHEDULER='not-using'
 # export SCHEDULER='cosinelr'
 # ./train_model.sh
 # export MODEL_TYPE='smt'
-# export LR=0.001
+# export LR=0.0001
 # export SCHEDULER='not-using'
 # ./train_model.sh
 # #
@@ -58,29 +58,29 @@ export SCHEDULER='not-using'
 # export SCHEDULER='cosinelr'
 # ./train_model.sh
 # export MODEL_TYPE='smt'
-# export LR=0.001
+# export LR=0.0001
 # export SCHEDULER='not-using'
 # ./train_model.sh
 # # EKRN
 # export SEQ_VARIANT='ekrn'
 # export MAX_SEQ_LEN=390
 # export MODEL_TYPE='zeus'
-# export LR=0.001
+# export LR=0.0001
 # export SCHEDULER='cosinelr'
 # ./train_model.sh
 # export MODEL_TYPE='smt'
-# export LR=0.001
+# export LR=0.0001
 # export SCHEDULER='not-using'
 # ./train_model.sh
 # # KRN
 # export SEQ_VARIANT='krn'
 # export MAX_SEQ_LEN=280
 # export MODEL_TYPE='zeus'
-# export LR=0.001
+# export LR=0.0001
 # export SCHEDULER='cosinelr'
 # ./train_model.sh
 # export MODEL_TYPE='smt'
-# export LR=0.001
+# export LR=0.0001
 # export SCHEDULER='not-using'
 # ./train_model.sh
 # # 
