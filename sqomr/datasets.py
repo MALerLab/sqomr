@@ -477,7 +477,7 @@ class _BaseDatasetMaker:
     print(f"Initializing vocabulary for encoding: {encoding}, variant: {variant}")
     
     vocab_fn = self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt'
-    if variant == 'abcbpe':
+    if variant == 'cabc':
       vocab_fn = vocab_fn.with_suffix('.json')
     
     print(f"Loading vocabulary from {vocab_fn}")
