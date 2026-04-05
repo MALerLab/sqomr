@@ -200,7 +200,7 @@ def inference_and_calc_omr_ned(
     if encoding == 'lmxe':
       gt_eval_path = gt_eval_path.with_suffix('.musicxml')
     else: # for krn and abc, use time-signature injected version
-      gt_eval_path = gt_eval_path.with_name(f"{gt_path.stem}_with_time.{gt_path.suffix}") 
+      gt_eval_path = gt_eval_path.with_name(f"{gt_path.stem}_with_time{gt_path.suffix}") 
     gt_path = ( gt_path, gt_eval_path )
     gt_paths.append(gt_path)
     
@@ -209,7 +209,7 @@ def inference_and_calc_omr_ned(
     if encoding == 'lmxe':
       pred_eval_path = pred_eval_path.with_suffix('.musicxml')
     else: # for krn and abc, use time-signature injected version
-      pred_eval_path = pred_eval_path.with_name(f"{pred_path.stem}_with_time.{pred_path.suffix}")
+      pred_eval_path = pred_eval_path.with_name(f"{pred_path.stem}_with_time{pred_path.suffix}")
     pred_path = ( pred_path, pred_eval_path )
     pred_paths.append(pred_path)
     

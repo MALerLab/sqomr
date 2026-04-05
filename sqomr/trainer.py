@@ -430,12 +430,16 @@ class Trainer:
       metrics, 
       desc="Preparing inference logs"
     ):
-      gt_path = Path(gt_path)
-      pred_path = Path(pred_path)
       data_id = get_data_id_from_image_path(
         image_path=Path(image_path),
         config=self.config,
       )
+      
+      gt_path = Path(gt_path)
+      pred_path = Path(pred_path)
+      if encoding == 'lmxe':
+        gt_path = gt_path.with_suffix('.lmxe')
+        pred_path = pred_path.with_suffix('.lmxe')
       
       if int(sucess) == 0:
         log_table.add_data(
@@ -470,20 +474,27 @@ class Trainer:
             include_metadata=False
           ).measures
         )
+      
       elif encoding == 'krn':
-        gt_paths = gt_path.parent.glob(f"{gt_path.stem}:*.krn")
-        gt_paths = sorted(gt_paths)
-        gt = '\n\n'.join(
-          Path(p).read_text() 
-          for p in gt_paths
-        )
+        if level == 'systemwise':
+          gt = gt_path.read_text()
+          pred = pred_path.read_text()
         
-        pred_paths = pred_path.parent.glob(f"{pred_path.stem}:*.krn")
-        pred_paths = sorted(pred_paths)
-        pred = '\n\n'.join(
-          Path(p).read_text() 
-          for p in pred_paths
-        )
+        elif level == 'partwise': 
+          gt_paths = gt_path.parent.glob(f"{gt_path.stem}:*.krn")
+          gt_paths = sorted(gt_paths)
+          gt = '\n\n'.join(
+            Path(p).read_text() 
+            for p in gt_paths
+          )
+          
+          pred_paths = pred_path.parent.glob(f"{pred_path.stem}:*.krn")
+          pred_paths = sorted(pred_paths)
+          pred = '\n\n'.join(
+            Path(p).read_text() 
+            for p in pred_paths
+          )
+      
       elif encoding == 'abc':
         gt = gt_path.read_text()
         pred = pred_path.read_text()
@@ -497,6 +508,7 @@ class Trainer:
         pred_img = self._render_score_from_inferenced_outputs(
           pred_path, 
           encoding,
+          level,
         )
         
         gt_img = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
@@ -550,7 +562,9 @@ class Trainer:
     self, 
     pred_path:Path|list[Path], 
     encoding:str,
+    level:str,
   ):
+    
     # render image from decoded outputs
     pred_path = pred_path.with_suffix('.musicxml')
     
@@ -559,8 +573,9 @@ class Trainer:
       import converter21 as c21
       c21.register()
       
+      # krn partwise
       # merge partwise kern outputs into single music21 score
-      if encoding == 'krn':
+      if encoding == 'krn' and level == 'partwise':
         pw_paths = pred_path.parent.glob(f"{pred_path.stem}*.{encoding}")
         pw_paths = sorted(pw_paths)
         
@@ -574,11 +589,12 @@ class Trainer:
           )
           part = part.parts[0]
           pw_score.append(part)
-    
-      # parse merged abc into music21 score
-      elif encoding == 'abc':
+      
+      # krn systemwise
+      # abc systemwise/partwise
+      else:
         pw_score = converter.parse(
-          pred_path.with_suffix('.abc'),
+          pred_path.with_suffix(f'.{encoding}'),
           forceSource=True,
           acceptSyntaxErrors=True
         )

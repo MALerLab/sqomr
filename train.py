@@ -7,6 +7,7 @@ import copy
 
 import torch
 
+import csv
 import numpy as np
 import pandas as pd
 
@@ -248,12 +249,27 @@ def main(config: DictConfig):
       columns=table_columns[3:]
     )
     
-    omr_ned_summary = pd.read_csv(omr_ned_summary_csv_path, delimiter='\t')
+    with open(omr_ned_summary_csv_path, 'r') as f:
+      reader = csv.reader(f, delimiter='\t')
+      header = next(reader) 
+      omr_ned_summary = list(reader)
+    
+    try:
+      omr_ned_summary = omr_ned_summary[0]
+    except:
+      print(f"No data in OMR-NED summary for {args.data_split}, skipping logging to WandB table.")
+      continue
+    
+    col_name_to_idx = {
+      col_name: idx
+      for idx, col_name in enumerate(header)
+    }
+    
     test_table.add_data(
       args.data_split, 
       *[
-        omr_ned_summary[k]
-        for k in table_columns[1:]
+        omr_ned_summary[col_name_to_idx[col_name]]
+        for col_name in table_columns[1:]
       ]
     )
 
