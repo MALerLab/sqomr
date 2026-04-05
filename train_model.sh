@@ -21,10 +21,10 @@ python3 train.py \
   nn_params.encoder_params.model_dim=256 \
   nn_params.decoder_params.model_dim=256 \
   nn_params.decoder_params.num_layer=8 \
-  general.seed=0 \
+  general.seed=$SEED \
   general.num_workers=8 \
   general.prefetch_factor=1 \
   general.log=true \
   general.debug=false \
   wandb_config=sqomr \
-  "wandb_config.notes='${MODEL_TYPE}:256, ${DATA_ALIAS}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, imgh:${IMG_HEIGHT}, batch_size:${BATCH_SIZE}'" \
+  "wandb_config.notes='S${SEED}, ${MODEL_TYPE}:256, ${DATA_ALIAS}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, imgh:${IMG_HEIGHT}, batch_size:${BATCH_SIZE}'" \
