@@ -1,0 +1,30 @@
+echo "${MODEL_TYPE}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, batch:${BATCH_SIZE}"
+python3 train.py \
+  data=$DATA \
+  data.sequence.type=$SEQ_TYPE \
+  data.sequence.variant=$SEQ_VARIANT \
+  nn_params=$MODEL_TYPE \
+  train_params.initial_lr=$LR \
+  train_params.max_lr="${LR}5" \
+  train_params.scheduler=$SCHEDULER \
+  train_params.batch_size=${BATCH_SIZE} \
+  train_params.num_iter=100000 \
+  train_params.num_iter_per_validation=1000 \
+  train_params.num_cycle_per_validation_infer=5 \
+  train_params.num_cycle_per_checkpoint=5 \
+  train_params.best_model_metric=omr_ned \
+  train_params.max_sequence_length=$MAX_SEQ_LEN \
+  inference_params.n_inference_log=4 \
+  eval_params.max_workers=$MAX_WORKERS \
+  nn_params.encoder_params.cnn_stack.input_height=${IMG_HEIGHT} \
+  nn_params.encoder_params.pos_enc_length=500 \
+  nn_params.encoder_params.model_dim=256 \
+  nn_params.decoder_params.model_dim=256 \
+  nn_params.decoder_params.num_layer=8 \
+  general.seed=0 \
+  general.num_workers=8 \
+  general.prefetch_factor=1 \
+  general.log=true \
+  general.debug=false \
+  wandb_config=sqomr \
+  "wandb_config.notes='${MODEL_TYPE}:256, ${DATA_ALIAS}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, imgh:${IMG_HEIGHT}, batch_size:${BATCH_SIZE}'" \
