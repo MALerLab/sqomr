@@ -5,4 +5,4 @@
 [submodule "modules/omrdp"]
 	path = modules/omrdp
 	url = git@github.com:MALerLab/omr-data-preprocessor.git
-	branch = migrate-ossq
+	branch = ossq-v2.3.1

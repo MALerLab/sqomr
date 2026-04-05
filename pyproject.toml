@@ -28,9 +28,10 @@ dependencies = [
     "strictyaml",
     "yapf",
     "ipywidgets",
-    "music21>=9.7",
-    "converter21>=3.5",
-    "musicdiff",
+    "music21>=9.9.1",
+    "converter21>=4.0.1",
+    "musicdiff==5.2.0",
+    "tokenizers>=0.22.2",
 ]
 
 [tool.uv.sources]
