@@ -1,19 +1,19 @@
 export PYTHONPATH=./modules:$PYTHONPATH
-export CUDA_VISIBLE_DEVICES=0
-export MAX_WORKERS=8
+export CUDA_VISIBLE_DEVICES=2
+export MAX_WORKERS=20
 #
 export MODEL_TYPE='smt'
 export LR=0.0001
 export SCHEDULER='not-using'
 # seed 0
 export SEED=0
-train_models_seg_levels.sh
+./train_models_seg_levels.sh
 # seed 1
 export SEED=1
-train_models_seg_levels.sh
+./train_models_seg_levels.sh
 # seed 2
 export SEED=2
-train_models_seg_levels.sh
+./train_models_seg_levels.sh
 # seed 3
 export SEED=3
-train_models_seg_levels.sh
+./train_models_seg_levels.sh
