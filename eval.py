@@ -75,6 +75,19 @@ def get_argument_parser():
     default=0,
     help="batch size for inference (default: 0). if 0, use the batch size from the training config",
   )
+  parser.add_argument(
+    "--max-eval-worker",
+    required=False,
+    type=int,
+    default=0,
+  )
+  parser.add_argument(
+    "--force-new",
+    required=False,
+    type=int,
+    choices=[0,1],
+    default=0,
+  )
   
   return parser
 
@@ -89,8 +102,8 @@ def eval_omr_ned(args, device):
   if args.batch_size > 0:
     config.train_params.batch_size = args.batch_size
   
-  if args.beam_size > 1:
-    config.train_params.batch_size = 1  # beam search only supports batch size 1 for now
+  if args.max_eval_worker > 0:
+    config.eval_params.max_workers=args.max_eval_worker
   
   pt_path, iter_cnt = parse_checkpoint_arg(wandb_dir, args.checkpoint)
   
@@ -104,7 +117,7 @@ def eval_omr_ned(args, device):
   inference_output_dir.mkdir(parents=False, exist_ok=True)
   
   # if inference output already exists, load it
-  if (inference_output_dir / 'metrics.tsv').exists():
+  if not bool(args.force_new) and (inference_output_dir / 'metrics.tsv').exists():
     print(f"Already evaluated {args.data_split} dataset with {iter_cnt_str} model")
 
     df = pd.read_csv(inference_output_dir / 'metrics.tsv', delimiter='\t')
