@@ -1,6 +1,7 @@
 echo "${MODEL_TYPE}, ${SEQ_VARIANT}, ${SEG_LEVEL}, max:${MAX_SEQ_LEN}, batch:${BATCH_SIZE}"
 python3 train.py \
   data=$DATA \
+  data.data_dir=$DATA_DIR \
   data.sequence.type=$SEQ_TYPE \
   data.sequence.variant=$SEQ_VARIANT \
   nn_params=$MODEL_TYPE \
