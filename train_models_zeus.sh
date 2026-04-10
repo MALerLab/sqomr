@@ -1,6 +1,7 @@
 export PYTHONPATH=./modules:$PYTHONPATH
 export CUDA_VISIBLE_DEVICES=0
 export MAX_WORKERS=20
+export DATA_DIR='/NHNHOME/WORKSPACE/0426030064_A/Dataset'
 #
 export MODEL_TYPE='zeus'
 export LR=0.001
