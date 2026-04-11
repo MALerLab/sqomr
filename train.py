@@ -214,7 +214,8 @@ def main(config: DictConfig):
       data_split=f'test_{t}',
       max_length=config.train_params.max_sequence_length,
       batch_size=config.train_params.batch_size,
-      beam_size=1,
+      max_eval_worker=0,
+      force_new=True,
     )
     for t in test_splits
     if t
