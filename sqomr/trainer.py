@@ -414,6 +414,9 @@ class Trainer:
     
     num_inference_log = self.config.inference_params.n_inference_log
     
+    if num_inference_log < 1:
+      return log_dict
+    
     with open(omr_ned_metrics.output_file_path, 'r') as f:
       reader = csv.reader(f, delimiter='\t')
       header = next(reader)
