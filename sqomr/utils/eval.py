@@ -341,11 +341,17 @@ def sum_partwise_omr_ned(
         ])
         lmx_merged.write(sym_path)
         
-        musicxml = delinearize_lmxe(sym_path, quiet=True, variant=seq_variant)
-        musicxml.write(sym_path.with_suffix('.musicxml'))
+        try:
+          musicxml = delinearize_lmxe(sym_path, quiet=True, variant=seq_variant)
+        except Exception as e:
+          print(f"Error occurred while delinearizing {sym_path}: {e}")
+          musicxml = None
+        
+        if musicxml:
+          musicxml.write(sym_path.with_suffix('.musicxml'))
       
       elif seq_type == 'abc':
-        abc_merged = merge_partwise_abcs(
+        abc_merged_path = merge_partwise_abcs(
           partwise_paths=[
             Path(c) 
             for c in cols
