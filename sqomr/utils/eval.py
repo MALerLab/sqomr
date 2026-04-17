@@ -145,6 +145,7 @@ def inference_and_calc_omr_ned(
   assert output_dir.exists(), f"Output directory {output_dir} does not exist"
   
   encoding = config.data.sequence.type # {lmxe, krn, abc}
+  variant = config.data.sequence.variant
   level = config.data.sequence.level # {partwise, systemwise}
   
   gt_list, pred_list = inference(
@@ -218,7 +219,7 @@ def inference_and_calc_omr_ned(
       (pred_path, pred) 
     ]:
       if encoding == 'lmxe':
-        lmxe = LMXEFile.from_single_line_str(decoded)
+        lmxe = LMXEFile.from_single_line_str(decoded, variant=variant)
         lmxe.write(tok_path)
         
         musicxml = delinearize_lmxe(lmxe, quiet=True)
@@ -257,6 +258,7 @@ def inference_and_calc_omr_ned(
       omr_ned_metrics=omr_ned_metrics, 
       config=config,
       seq_type=encoding,
+      seq_variant=variant,
     )
   
     # re-calc nomdiff_mean
@@ -281,6 +283,7 @@ def sum_partwise_omr_ned(
   omr_ned_metrics, 
   config:DictConfig, 
   seq_type:str,
+  seq_variant:str,
 ):
   # copy existing omr_ned.tsv to omr_ned_pw.tsv
   output_file_path = omr_ned_metrics.output_file_path
@@ -338,7 +341,7 @@ def sum_partwise_omr_ned(
         ])
         lmx_merged.write(sym_path)
         
-        musicxml = delinearize_lmxe(sym_path, quiet=True)
+        musicxml = delinearize_lmxe(sym_path, quiet=True, variant=seq_variant)
         musicxml.write(sym_path.with_suffix('.musicxml'))
       
       elif seq_type == 'abc':
