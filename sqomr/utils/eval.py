@@ -222,8 +222,14 @@ def inference_and_calc_omr_ned(
         lmxe = LMXEFile.from_single_line_str(decoded, variant=variant)
         lmxe.write(tok_path)
         
-        musicxml = delinearize_lmxe(lmxe, quiet=True)
-        musicxml.write(eval_path)
+        try:
+          musicxml = delinearize_lmxe(lmxe, quiet=True, variant=variant)
+        except Exception as e:
+          print(f"Error occurred while delinearizing LMXE file: {e}")
+          musicxml = None
+        
+        if musicxml:
+          musicxml.write(eval_path)
       
       else:
         tok_path.write_text(decoded, encoding='utf-8')
