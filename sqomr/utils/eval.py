@@ -222,8 +222,11 @@ def inference_and_calc_omr_ned(
         lmxe = LMXEFile.from_single_line_str(decoded, variant=variant)
         lmxe.write(tok_path)
         
+        if variant == 'plmxe':
+          lmxe = lmxe.get_lmxe() # convert plmxe to lmxe for evaluation
+        
         try:
-          musicxml = delinearize_lmxe(lmxe, quiet=True, variant=variant)
+          musicxml = delinearize_lmxe(lmxe, quiet=True)
         except Exception as e:
           print(f"Error occurred while delinearizing LMXE file: {e}")
           musicxml = None
@@ -347,8 +350,11 @@ def sum_partwise_omr_ned(
         ])
         lmx_merged.write(sym_path)
         
+        if seq_variant == 'plmxe':
+          lmx_merged = lmx_merged.get_lmxe() # convert plmxe to lmxe for evaluation
+        
         try:
-          musicxml = delinearize_lmxe(sym_path, quiet=True, variant=seq_variant)
+          musicxml = delinearize_lmxe(sym_path, quiet=True)
         except Exception as e:
           print(f"Error occurred while delinearizing {sym_path}: {e}")
           musicxml = None
