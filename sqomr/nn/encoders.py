@@ -7,11 +7,12 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
+from transformers import ConvNextConfig, ConvNextModel
 from x_transformers import Encoder
-
 
 from .layers import TFConv2d, TFConv2dZeusOpt, ResNetLike, ResidualRNN
 from .utils import POS_ENC_BY_TYPES, PosEncoding2D
+from .utils import SMTPosEncoding1D, SMTPosEncoding2D
 
 RNNlike = Union[nn.RNN, nn.LSTM, nn.GRU]
 
@@ -141,7 +142,7 @@ class ZeusEncoder(nn.Module):
     
     x, _ = self.rnn(x) # (N, W, dim)
     
-    return x, None 
+    return (x, x), None 
 
 
 class SMTEncoder(nn.Module):
@@ -169,13 +170,30 @@ class SMTEncoder(nn.Module):
   ):
     super().__init__()
     
-    self.encoder = nn.Identity()
+    encoder_config = ConvNextConfig(
+      num_channels=1,
+      num_stages=cnn_stages, 
+      hidden_sizes=list(cnn_ch), 
+      depths=list(cnn_blocks),
+    )
+    
+    self.encoder = ConvNextModel(encoder_config)
+    self.pos_enc_2D = SMTPosEncoding2D(
+      dim,
+      pos_enc_length
+    )
   
   
   def forward(self, x, *args, **kwargs):
-    return self.encoder(x), None
-  
-  
+    encoder_out = self.encoder(pixel_values=x).last_hidden_state
+    encoder_out_2d = encoder_out + self.pos_enc_2D(encoder_out)
+    
+    encoder_out_2d_flat = torch.flatten(encoder_out_2d, start_dim=2, end_dim=3).permute(0, 2, 1)
+    encoder_out_flat = torch.flatten(encoder_out, start_dim=2, end_dim=3).permute(0, 2, 1)
+    
+    return (encoder_out_2d_flat, encoder_out_flat), None
+
+
 class ZeusLikeTransformerEncoder(ZeusEncoder):
   def __init__(
     self, 

@@ -45,7 +45,16 @@ class ZeusDecoder(nn.Module):
     return next(self.parameters()).device
   
   
-  def forward(self, context, input_seq, debug=False, *args, **kwargs):
+  def forward(
+    self, 
+    context:tuple[torch.Tensor], 
+    input_seq, 
+    debug=False, 
+    *args, 
+    **kwargs
+  ):
+    context, _ = context
+    
     batch_size = context.shape[0]
     max_len = input_seq.shape[1]
     
@@ -75,6 +84,8 @@ class ZeusDecoder(nn.Module):
   
   @torch.inference_mode()
   def inference(self, context:torch.Tensor, beam_size=1):
+    context, _ = context
+    
     if beam_size > 1:
       return self._beam_search_inference(context, beam_size)
     
@@ -360,19 +371,6 @@ class SMTDecoder(TransformerDecoder):
     
     self.model_params = model_params
     
-    encoder_params = model_params.encoder_params
-    encoder_config = ConvNextConfig(
-      num_channels=1,
-      num_stages=encoder_params.cnn_stack.cnn_stages, 
-      hidden_sizes=list(encoder_params.cnn_stack.cnn_ch), 
-      depths=list(encoder_params.cnn_stack.cnn_blocks),
-    )
-    self.encoder = ConvNextModel(encoder_config)
-    self.pos_enc_2D = SMTPosEncoding2D(
-      dim,
-      encoder_params.pos_enc_length
-    )
-    
     self.pos_enc = SMTPosEncoding1D(
       dim,
       self.max_length
@@ -389,23 +387,19 @@ class SMTDecoder(TransformerDecoder):
   
   def _generate_causal_mask(self, token_len, device):
     causal_mask = torch.triu(
-        torch.ones(token_len, token_len, dtype=torch.bool, device=device),
-        diagonal=1
-      )
+      torch.ones(token_len, token_len, dtype=torch.bool, device=device),
+      diagonal=1
+    )
     return causal_mask
   
   
   def forward(
     self,
-    encoder_input:torch.Tensor,
+    context:tuple[torch.Tensor],
     decoder_input:torch.Tensor, 
     *args, **kwargs
   ):
-    encoder_out = self.encoder(pixel_values=encoder_input).last_hidden_state
-    encoder_out_2d = encoder_out + self.pos_enc_2D(encoder_out)
-    
-    encoder_out_2d_flat = torch.flatten(encoder_out_2d, start_dim=2, end_dim=3).permute(0, 2, 1)
-    encoder_out_flat = torch.flatten(encoder_out, start_dim=2, end_dim=3).permute(0, 2, 1)
+    encoder_out_2d_flat, encoder_out_flat = context
     
     emb = self._get_embeddings(decoder_input)
     
@@ -457,18 +451,19 @@ class SMTDecoder(TransformerDecoder):
   
   
   @torch.inference_mode()
-  def inference(self, encoder_input:torch.Tensor, *args, **kwargs):
-    N, *_ = encoder_input.shape
+  def inference(
+    self, 
+    context:tuple[torch.Tensor], 
+    *args, 
+    **kwargs
+  ):
+    encoder_out_2d_flat, encoder_out_flat = context
+    
+    N, *_ = encoder_out_2d_flat.shape
     total_out = self._prepare_inference(N)
     
-    encoder_out = self.encoder(pixel_values=encoder_input).last_hidden_state
-    encoder_out_2d = encoder_out + self.pos_enc_2D(encoder_out)
-    
-    encoder_out_2d_flat = torch.flatten(encoder_out_2d, start_dim=2, end_dim=3).permute(0, 2, 1)
-    encoder_out_flat = torch.flatten(encoder_out, start_dim=2, end_dim=3).permute(0, 2, 1)
-
     is_ended = torch.zeros(N).to(self.device, dtype=torch.bool)
-
+    
     while total_out.shape[1] < self.max_length:
       logits, _ = self._run_one_step(
         encoder_output_2D=encoder_out_2d_flat,
