@@ -198,12 +198,30 @@ class BahdanauAttention(nn.Module):
     self.encoder_proj = nn.Linear(encoder_dim, attention_dim)
     self.decoder_proj = nn.Linear(decoder_dim*2, attention_dim) # fixed to hidden:cell
     self.score = nn.Linear(attention_dim, 1)
+    
+    self._encoder_proj_cache = None
+  
+  
+  def precompute(self, encoder_outputs):
+    # Compute encoder_proj once before a decoding loop so it isn't rerun every step.
+    # encoder_outputs: (N, T, dim) — the fixed context that doesn't change across steps.
+    self._encoder_proj_cache = self.encoder_proj(encoder_outputs)
+  
+  
+  def clear_cache(self):
+    self._encoder_proj_cache = None
   
   
   def forward(self, encoder_outputs, decoder_hidden):
     # encoder_outputs: (N, T, dim)
     # decoder_hidden: (N, dim)
-    encoder_proj = self.encoder_proj(encoder_outputs) # (N, T, attention_dim)
+    
+    # use cached encoder_proj if available, otherwise compute it on the fly
+    if self._encoder_proj_cache is not None:
+      encoder_proj = self._encoder_proj_cache # (N, T, attention_dim)
+    else:
+      encoder_proj = self.encoder_proj(encoder_outputs) # (N, T, attention_dim)
+    
     decoder_proj = self.decoder_proj(decoder_hidden).unsqueeze(1) # (N, 1, attention_dim)
     
     # (N, T, attention_dim) -> (N, T, 1) -> (N, T)
