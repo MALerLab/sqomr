@@ -501,7 +501,7 @@ class ABCVocab:
       'beabc': basic extended ABC with only pitch+octave combined
       'abcbpe': ABC with BPE tokenization (from LEGATO)
     """
-    if variant == 'abcbpe':
+    if 'abcbpe' in variant:
       return ABCBPEVocab(
         vocab_fn=vocab_fn, 
         num_special_tokens=num_special_tokens,
