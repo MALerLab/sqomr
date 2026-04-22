@@ -176,7 +176,7 @@ class Trainer:
   def train_by_num_iter(self, num_iters, current_iter=0):
     generator = iter(self.train_loader)
     
-    for iter_cnt in tqdm(range(current_iter, num_iters)):
+    for iter_cnt in tqdm(range(current_iter, num_iters), dynamic_ncols=True):
       iter_cnt += 1 # 1-indexed
       self.iter_cnt = iter_cnt
       
@@ -362,7 +362,7 @@ class Trainer:
     total_num_tokens = 0
     validation_metric_dict = defaultdict(float)
     
-    for batch in tqdm(loader, leave=False):
+    for batch in tqdm(loader, leave=False, dynamic_ncols=True):
       loss, logits, loss_dict = self._get_loss_pred_from_single_batch(batch)
       
       *_, target, token_mask = batch
@@ -430,8 +430,9 @@ class Trainer:
     
     metrics = metrics[:num_inference_log]
     for sucess, image_path, gt_path, pred_path, _, omr_ned, *_ in tqdm(
-      metrics, 
-      desc="Preparing inference logs"
+      metrics,
+      desc="Preparing inference logs",
+      dynamic_ncols=True
     ):
       data_id = get_data_id_from_image_path(
         image_path=Path(image_path),

@@ -166,9 +166,10 @@ def inference_and_calc_omr_ned(
   nomdiff_list = []
   
   for data_idx, (gt, pred) in enumerate(tqdm(
-    zip(gt_list, pred_list), 
-    total=len(gt_list), 
-    desc='Saving inference outputs'
+    zip(gt_list, pred_list),
+    total=len(gt_list),
+    desc='Saving inference outputs',
+    dynamic_ncols=True
   )):
     image_path, gt_path = dataset.get_data_path(data_idx)
     image_paths.append(image_path)
