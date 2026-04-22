@@ -355,7 +355,7 @@ class Trainer:
     
     return num_correct_guess
   
-  
+  @torch.inference_mode()
   def _validate_with_teacher_forcing(self, loader):
     total_validation_loss = 0
     total_num_correct_guesses = 0

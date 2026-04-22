@@ -59,14 +59,18 @@ class ZeusDecoder(nn.Module):
       torch.zeros(batch_size, self.rnn_dim).to(self.device), # cell
     )
     
-    for t in range(max_len):
-      x = embedded[:, t, :]
-      
-      hidden, cell = self.rnn(context, x, states)
-      
-      outputs[:, t, :] = hidden
-      
-      states = (hidden, cell)
+    self.rnn.attention.precompute(context)
+    try:
+      for t in range(max_len):
+        x = embedded[:, t, :]
+        
+        hidden, cell = self.rnn(context, x, states)
+        
+        outputs[:, t, :] = hidden 
+        
+        states = (hidden, cell)
+    finally:
+      self.rnn.attention.clear_cache() 
     
     outputs = self.fc(outputs)
     
@@ -98,24 +102,28 @@ class ZeusDecoder(nn.Module):
     x = torch.ones(batch_size, 1) * self.vocab.sos_idx # (N, 1)
     x = x.to(self.device, dtype=torch.long)
     
-    for t in range(self.max_length):
-      x = self.embedding(x) # (N, 1, D)
-      x = x.squeeze(1) # (N, D)
-      
-      hidden, cell = self.rnn(context, x, states)
-      
-      logits = self.fc(hidden) # (N, vocab_size)
-      last = logits.argmax(dim=-1) # (N,)
-
-      outputs[:, t] = last
-      
-      x = last
-      states = (hidden, cell)
-      
-      # check ended sequences
-      is_ended += (last == self.vocab.eos_idx)
-      if is_ended.all():
-        break
+    self.rnn.attention.precompute(context)
+    try:
+      for t in range(self.max_length):
+        x = self.embedding(x) # (N, 1, D)
+        x = x.squeeze(1) # (N, D)
+        
+        hidden, cell = self.rnn(context, x, states)
+        
+        logits = self.fc(hidden) # (N, vocab_size)
+        last = logits.argmax(dim=-1) # (N,)
+        
+        outputs[:, t] = last
+        
+        x = last
+        states = (hidden, cell)
+        
+        # check ended sequences
+        is_ended += (last == self.vocab.eos_idx)
+        if is_ended.all():
+          break
+    finally:
+      self.rnn.attention.clear_cache()
     
     return outputs
   
@@ -135,6 +143,8 @@ class ZeusDecoder(nn.Module):
     
     x = self.embedding(x)  # (1, 1, D)
     x = x.squeeze(1)  # (1, D)
+    
+    self.rnn.attention.precompute(context)
     
     hidden, cell = self.rnn(context, x, states)
     logits = self.fc(hidden)  # (1, vocab_size)
@@ -188,15 +198,15 @@ class ZeusDecoder(nn.Module):
         # Sort completed sequences to find the worst score we're keeping
         completed_sequences = sorted(completed_sequences, key=lambda x: x[1], reverse=True)
         worst_completed_score = completed_sequences[beam_size - 1][1]
-
+        
         # Check if best remaining beam can potentially beat worst completed sequence
         if beams and beams[0][1] < worst_completed_score:
           # Even the best remaining beam is worse than our worst completed sequence
-          # No point continuin
+          # No point continuing
           break
       
       beams = candidates[:beam_size]
-
+      
     for sequence, log_prob, _ in beams:
       length_norm = ((5 + len(sequence)) / 6) ** length_penalty
       normalized_score = log_prob / length_norm
@@ -204,6 +214,9 @@ class ZeusDecoder(nn.Module):
     
     # Sort by score and return top beam_width results
     completed_sequences.sort(key=lambda x: x[1], reverse=True)
+    
+    self.rnn.attention.clear_cache()
+    
     return completed_sequences[:beam_size]
 
 
