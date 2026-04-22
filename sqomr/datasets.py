@@ -168,7 +168,7 @@ class _BaseScoreDataset(Dataset):
     print("Loading data to memory...")
     self.on_memory_data = []
     
-    for img_path, sequence_path in tqdm(self.data_path_list):
+    for img_path, sequence_path in tqdm(self.data_path_list, dynamic_ncols=True):
       img = self._load_image(img_path)
       sequence = self._load_sequence(sequence_path)
       
@@ -408,7 +408,7 @@ class OMRInferenceDataset(Dataset):
     print("Loading data to memory...")
     self.on_memory_data = []
     
-    for img_path in tqdm(self.data_path_list):
+    for img_path in tqdm(self.data_path_list, dynamic_ncols=True):
       self.on_memory_data += [
         self._load_image(img_path),
       ]

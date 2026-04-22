@@ -160,7 +160,7 @@ def inference(
   beam_size=1
 ):
   outputs = []
-  for batch in tqdm(data_loader):
+  for batch in tqdm(data_loader, dynamic_ncols=True):
     image, _, _, target, _ = batch
     image = image.to(device)
     
@@ -180,7 +180,7 @@ def inference(
   
   GT_list = []
   pred_list = []
-  for GT_t, pred_t in tqdm(outputs, desc="Decoding Predictions"):
+  for GT_t, pred_t in tqdm(outputs, desc="Decoding Predictions", dynamic_ncols=True):
     for GT, pred in zip(GT_t, pred_t):
       GT = vocab.decode(GT)
       pred = vocab.decode(pred)
