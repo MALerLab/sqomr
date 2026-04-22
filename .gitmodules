@@ -6,3 +6,6 @@
 	path = modules/omrdp
 	url = git@github.com:MALerLab/omr-data-preprocessor.git
 	branch = ossq-v2.3.1
+[submodule "modules/legato"]
+	path = modules/legato
+	url = git@github.com:guang-yng/legato.git
