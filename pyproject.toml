@@ -1,14 +1,23 @@
 [project]
 name = "sqomr"
 version = "0.1.0"
-requires-python = "==3.10.*"
+requires-python = "==3.12.*"
 dependencies = [
     "torch>=2.4",
     "torchvision",
     "torchaudio",
     "x-transformers==1.37.8",
-    "transformers",
-    "numpy==2.0.2",
+    "accelerate==1.8.0",
+    "datasets==3.2.0",
+    "fire==0.7.0",
+    "transformers==4.54.0",
+    "tokenizers>=0.21",
+    "pillow==11.1.0",
+    "numpy==1.26.4",
+    "deepspeed",
+    "Levenshtein",
+    "pyparsing",
+    "zss",
     "scikit-learn==1.5.2",
     "pandas==2.2.3",
     "hydra-core",
@@ -31,7 +40,6 @@ dependencies = [
     "music21>=9.9.1",
     "converter21>=4.0.1",
     "musicdiff==5.2.0",
-    "tokenizers>=0.22.2",
 ]
 
 [tool.uv.sources]
