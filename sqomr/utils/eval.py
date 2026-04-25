@@ -2,6 +2,7 @@ import time
 from pathlib import Path
 import shutil
 from collections import defaultdict, Counter
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from types import SimpleNamespace
 
 import csv
@@ -128,6 +129,90 @@ def count_measures(
     return max(measure_counts) if measure_counts else 0
 
 
+def _save_inference_output_pair(
+  *,
+  data_idx,
+  gt,
+  pred,
+  image_path,
+  orig_gt_path,
+  metadata_path,
+  output_gt_dir,
+  output_pred_dir,
+  encoding,
+  variant,
+  level,
+  include_image_type_in_seg_id,
+):
+  img_type = image_path.parent.parent.stem # { synthetic, scanned }
+  seg_id = orig_gt_path.stem # <sqid>:<page_idx>:<system_idx>[:<part_idx>]
+
+  if include_image_type_in_seg_id:
+    seg_id = f"{img_type}:{seg_id}"
+  seg_fname = f"{seg_id}.{encoding}"
+
+  gt_num_measures = count_measures(
+    seq=gt,
+    encoding=encoding,
+    level=level,
+  )
+  pred_num_measures = count_measures(
+    seq=pred,
+    encoding=encoding,
+    level=level,
+  )
+  nomdiff = pred_num_measures - gt_num_measures
+
+  gt_tok_path = output_gt_dir / seg_fname
+  gt_eval_path = gt_tok_path
+  if encoding == 'lmxe':
+    gt_eval_path = gt_eval_path.with_suffix('.musicxml')
+  else: # for krn and abc, use time-signature injected version
+    gt_eval_path = gt_eval_path.with_name(f"{gt_tok_path.stem}_with_time{gt_tok_path.suffix}")
+  gt_path = ( gt_tok_path, gt_eval_path )
+
+  pred_tok_path = output_pred_dir / seg_fname
+  pred_eval_path = pred_tok_path
+  if encoding == 'lmxe':
+    pred_eval_path = pred_eval_path.with_suffix('.musicxml')
+  else: # for krn and abc, use time-signature injected version
+    pred_eval_path = pred_eval_path.with_name(f"{pred_tok_path.stem}_with_time{pred_tok_path.suffix}")
+  pred_path = ( pred_tok_path, pred_eval_path )
+
+  for (tok_path, eval_path), decoded in [
+    (gt_path, gt),
+    (pred_path, pred)
+  ]:
+    if encoding == 'lmxe':
+      lmxe = LMXEFile.from_single_line_str(decoded, variant=variant)
+      lmxe.write(tok_path)
+
+      if variant == 'plmxe':
+        lmxe = lmxe.get_lmxe() # convert plmxe to lmxe for evaluation
+
+      try:
+        musicxml = delinearize_lmxe(lmxe, quiet=True)
+      except Exception as e:
+        print(f"Error occurred while delinearizing LMXE file: {e}")
+        musicxml = None
+
+      if musicxml:
+        musicxml.write(eval_path)
+
+    else:
+      tok_path.write_text(decoded, encoding='utf-8')
+
+      decoded_with_time = inject_time_signatures(
+        encoding,
+        decoded,
+        level,
+        metadata_path,
+      )
+      eval_path.write_text(decoded_with_time, encoding='utf-8')
+
+  return data_idx, image_path, gt_path, pred_path, (seg_id, nomdiff)
+
+
 def inference_and_calc_omr_ned(
   *,
   config, 
@@ -165,87 +250,51 @@ def inference_and_calc_omr_ned(
   pred_paths = [] # list of (sym_fmt_path, eval_fmt_path)
   nomdiff_list = []
   
-  for data_idx, (gt, pred) in enumerate(tqdm(
-    zip(gt_list, pred_list),
-    total=len(gt_list),
-    desc='Saving inference outputs',
-    dynamic_ncols=True
-  )):
-    image_path, gt_path = dataset.get_data_path(data_idx)
+  # Pre-fetch dataset paths sequentially since `dataset` may hold non-picklable state
+  prefetched = []
+  for data_idx in range(len(gt_list)):
+    image_path, orig_gt_path = dataset.get_data_path(data_idx)
+    metadata_path = dataset.get_metadata_path(data_idx) if encoding != 'lmxe' else None
+    prefetched.append((image_path, orig_gt_path, metadata_path))
+
+  max_workers = config.eval_params.max_workers
+  results = [None] * len(gt_list)
+
+  with ProcessPoolExecutor(max_workers=max_workers) as executor:
+    futures = [
+      executor.submit(
+        _save_inference_output_pair,
+        data_idx=data_idx,
+        gt=gt,
+        pred=pred,
+        image_path=image_path,
+        orig_gt_path=orig_gt_path,
+        metadata_path=metadata_path,
+        output_gt_dir=output_gt_dir,
+        output_pred_dir=output_pred_dir,
+        encoding=encoding,
+        variant=variant,
+        level=level,
+        include_image_type_in_seg_id=include_image_type_in_seg_id,
+      )
+      for data_idx, ((gt, pred), (image_path, orig_gt_path, metadata_path))
+      in enumerate(zip(zip(gt_list, pred_list), prefetched))
+    ]
+
+    for fut in tqdm(
+      as_completed(futures),
+      total=len(futures),
+      desc='Saving inference outputs',
+      dynamic_ncols=True,
+    ):
+      data_idx, image_path, gt_path, pred_path, nomdiff_entry = fut.result()
+      results[data_idx] = (image_path, gt_path, pred_path, nomdiff_entry)
+
+  for image_path, gt_path, pred_path, nomdiff_entry in results:
     image_paths.append(image_path)
-    
-    img_type = image_path.parent.parent.stem # { synthetic, scanned }
-    seg_id = gt_path.stem # <sqid>:<page_idx>:<system_idx>[:<part_idx>]
-    
-    if include_image_type_in_seg_id:
-      seg_id = f"{img_type}:{seg_id}"
-    seg_fname = f"{seg_id}.{encoding}"
-    
-    gt_num_measures = count_measures(
-      seq=gt, 
-      encoding=encoding,
-      level=level,
-    )
-    pred_num_measures = count_measures(
-      seq=pred, 
-      encoding=encoding,
-      level=level,
-    )
-    nomdiff = pred_num_measures - gt_num_measures
-    
-    nomdiff_list.append((
-      seg_id, nomdiff
-    ))
-    
-    gt_path = output_gt_dir / seg_fname
-    gt_eval_path = gt_path
-    if encoding == 'lmxe':
-      gt_eval_path = gt_eval_path.with_suffix('.musicxml')
-    else: # for krn and abc, use time-signature injected version
-      gt_eval_path = gt_eval_path.with_name(f"{gt_path.stem}_with_time{gt_path.suffix}") 
-    gt_path = ( gt_path, gt_eval_path )
     gt_paths.append(gt_path)
-    
-    pred_path = output_pred_dir / seg_fname
-    pred_eval_path = pred_path
-    if encoding == 'lmxe':
-      pred_eval_path = pred_eval_path.with_suffix('.musicxml')
-    else: # for krn and abc, use time-signature injected version
-      pred_eval_path = pred_eval_path.with_name(f"{pred_path.stem}_with_time{pred_path.suffix}")
-    pred_path = ( pred_path, pred_eval_path )
     pred_paths.append(pred_path)
-    
-    for (tok_path, eval_path), decoded in [ 
-      (gt_path, gt), 
-      (pred_path, pred) 
-    ]:
-      if encoding == 'lmxe':
-        lmxe = LMXEFile.from_single_line_str(decoded, variant=variant)
-        lmxe.write(tok_path)
-        
-        if variant == 'plmxe':
-          lmxe = lmxe.get_lmxe() # convert plmxe to lmxe for evaluation
-        
-        try:
-          musicxml = delinearize_lmxe(lmxe, quiet=True)
-        except Exception as e:
-          print(f"Error occurred while delinearizing LMXE file: {e}")
-          musicxml = None
-        
-        if musicxml:
-          musicxml.write(eval_path)
-      
-      else:
-        tok_path.write_text(decoded, encoding='utf-8')
-        
-        seg_metadata_path = dataset.get_metadata_path(data_idx)
-        decoded_with_time = inject_time_signatures(
-          encoding,
-          decoded, 
-          level,
-          seg_metadata_path,
-        )
-        eval_path.write_text(decoded_with_time, encoding='utf-8')
+    nomdiff_list.append(nomdiff_entry)
   
   nomdiff_mean = (
     sum([nomdiff for _, nomdiff in nomdiff_list]) / len(nomdiff_list) 
