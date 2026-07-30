@@ -133,6 +133,8 @@ bash train_model.sh
 - **`run_test_evals.sh <GPU_ID> <short_run_name>:<best_iter> [...]`** looks up each `<short_run_name>` under `wandb/run-*-<short_run_name>`, then runs `eval.py` with `--checkpoint <best_iter>` on `test_scanned` and `test_synth`, logging to `.eval_logs/`.
 - **`run_valid_all.sh <GPU_ID> <short_run_name> [...]`** for each run: clears old `valid_out/`/`eval_results/`, runs validation (`eval.py --data_split valid`) on every saved checkpoint, picks the checkpoint with the lowest macro OMR-NED, then runs `test_scanned`/`test_synth` evals on that checkpoint.
 - **`eval_legato.sh`** runs `eval_legato.py` (OMR-NED evaluation against the [Legato](https://github.com/guang-yng/legato) model's predictions) over folds 0-3 for `test_synth`/`test_scanned`. It requires an `HF_TOKEN` environment variable to be set (guarded with `: "${HF_TOKEN:?...}"`). Adjust `MAX_LENGTH`, `EVAL_ONLY`, `WITH_TIME`, `BATCH_SIZE`, `MAX_WORKERS`, `DEVICE` near the top as needed; note that generation mode (`EVAL_ONLY=0`) is currently disabled in `eval_legato.py`.
+
+  The full development history and results of the LEGATO comparative study are preserved on the [`ossq-v2.4.0-legato`](https://github.com/MALerLab/sqomr/tree/ossq-v2.4.0-legato) branch, for readers who want to dig into that work.
 - **`inference.sh`** runs `inference.py` for ad-hoc inference on a dataset TSV outside this repo. Set the `WANDB_DIR` (wandb run dir) and `DATA_TSV` (segments TSV) environment variables before running; the script fails fast if either is unset.
 
 ### Analysis tools
