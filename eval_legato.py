@@ -99,8 +99,8 @@ def get_argument_parser():
     required=False,
     type=int,
     choices=[0, 1],
-    default=0,
-    help="only evaluate (1) or evaluate and save predictions (0) (default: 0)",
+    default=1,
+    help="only evaluate (1) or evaluate and save predictions (0) (default: 1; generation mode is currently disabled)",
   )
   parser.add_argument(
     "--inject-time-signatures",
@@ -179,7 +179,7 @@ def main():
   pred_dir.mkdir(exist_ok=True)
   
   if not eval_only:
-    pass
+    raise NotImplementedError("generation mode is disabled; run with --eval-only 1")
     # device = resolve_device(args.device)
     # processor_path = args.processor_path or args.model_path
 
