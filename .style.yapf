@@ -1,7 +1,7 @@
 [style]
 # Basic formatting
 indent_width = 2
-column_limit = 88
+column_limit = 100
 use_tabs = false
 
 # Function and method definitions
@@ -33,9 +33,9 @@ allow_split_before_dict_value = true
 
 # Spaces
 space_between_ending_comma_and_closing_bracket = false
-spaces_before_comment = 2
+spaces_before_comment = 1
 spaces_around_power_operator = true
-spaces_around_default_or_named_assign = true
+spaces_around_default_or_named_assign = false
 
 # Continuation and alignment
 continuation_align_style = SPACE
