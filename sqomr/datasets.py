@@ -1,6 +1,8 @@
+import os
 import random
 import copy
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import pandas as pd
@@ -35,6 +37,7 @@ class _BaseScoreDataset(Dataset):
     check_distorted:bool=False,
     is_train:bool=False,
     data_config=None,
+    cache_path:Path|str|None=None,
   ):
     self.data_path_list = data_path_list
     self.data_length_list = data_length_list
@@ -47,6 +50,7 @@ class _BaseScoreDataset(Dataset):
     self._check_distorted = check_distorted
     self.is_train = is_train
     self.data_config = data_config
+    self._cache_path = Path(cache_path) if cache_path else None
 
     # Image transforms
     img_load_transform = [
@@ -68,9 +72,9 @@ class _BaseScoreDataset(Dataset):
     # Sampling setup
     self._setup_sampling()
 
-    # On-memory preloading
+    # On-memory preloading (uses cache if available, otherwise loads concurrently)
     if on_memory:
-      self._load_data_to_memory()
+      self._load_data_to_memory(cache_path=self._cache_path)
 
 
   def _setup_sampling(self):
@@ -164,15 +168,42 @@ class _BaseScoreDataset(Dataset):
     return self._encode_sequence(sequence_str)
 
 
-  def _load_data_to_memory(self):
-    print("Loading data to memory...")
-    self.on_memory_data = []
-    
-    for img_path, sequence_path in tqdm(self.data_path_list):
-      img = self._load_image(img_path)
-      sequence = self._load_sequence(sequence_path)
-      
-      self.on_memory_data.append((img, sequence))
+  def _load_pair(self, paths):
+    img_path, sequence_path = paths
+    img = self._load_image(img_path)
+    sequence = self._load_sequence(sequence_path)
+    return (img, sequence)
+
+
+  def _load_data_to_memory(self, cache_path=None, num_workers=None):
+    if cache_path and cache_path.exists():
+      print(f"Loading from cache: {cache_path}")
+      self.on_memory_data = torch.load(cache_path, weights_only=False)
+      return
+
+    if num_workers is None:
+      cfg_workers = getattr(self.data_config, 'loader_workers', None) if self.data_config else None
+      num_workers = cfg_workers if cfg_workers else min(20, (os.cpu_count() or 1))
+
+    print(f"Loading data to memory (workers={num_workers})...")
+
+    if num_workers <= 1:
+      self.on_memory_data = [
+        self._load_pair(paths)
+        for paths in tqdm(self.data_path_list, dynamic_ncols=True)
+      ]
+    else:
+      with ThreadPoolExecutor(max_workers=num_workers) as executor:
+        self.on_memory_data = list(tqdm(
+          executor.map(self._load_pair, self.data_path_list),
+          total=len(self.data_path_list),
+          dynamic_ncols=True,
+        ))
+
+    if cache_path:
+      print(f"Saving cache: {cache_path}")
+      cache_path.parent.mkdir(parents=True, exist_ok=True)
+      torch.save(self.on_memory_data, cache_path)
 
 
   def _should_augment(self, real_idx):
@@ -319,6 +350,7 @@ class OMRDataset(_BaseScoreDataset):
     check_distorted=False,
     is_train=False,
     data_config=None,
+    cache_path=None,
   ):
     super().__init__(
       data_path_list=data_path_list,
@@ -332,6 +364,7 @@ class OMRDataset(_BaseScoreDataset):
       check_distorted=check_distorted,
       is_train=is_train,
       data_config=data_config,
+      cache_path=cache_path,
     )
   
   
@@ -408,7 +441,7 @@ class OMRInferenceDataset(Dataset):
     print("Loading data to memory...")
     self.on_memory_data = []
     
-    for img_path in tqdm(self.data_path_list):
+    for img_path in tqdm(self.data_path_list, dynamic_ncols=True):
       self.on_memory_data += [
         self._load_image(img_path),
       ]
@@ -477,7 +510,7 @@ class _BaseDatasetMaker:
     print(f"Initializing vocabulary for encoding: {encoding}, variant: {variant}")
     
     vocab_fn = self.metadata_dir / f'{encoding}_{variant}-vocabulary.txt'
-    if variant == 'abcbpe':
+    if 'abcbpe' in variant:
       vocab_fn = vocab_fn.with_suffix('.json')
     
     print(f"Loading vocabulary from {vocab_fn}")
@@ -537,6 +570,14 @@ class _BaseDatasetMaker:
         print(f"WARNING: DATASET: cannot found {not_exists_cnt} samples")
     
     return data_path_list, data_length_list
+
+
+  def _get_cache_path(self, split_name: str) -> Path:
+    enc = self.data_config.sequence.type
+    var = self.data_config.sequence.variant
+    lvl = self.data_config.sequence.level
+    msl = self.max_sequence_length
+    return self.metadata_dir / 'cache' / f'{split_name}_{enc}_{var}_{lvl}_msl{msl}.pt'
 
 
   def _sample_debug_data(self, data_path_list, data_length_list, is_train=False):
@@ -615,6 +656,7 @@ class OMRDatasetMaker(_BaseDatasetMaker):
         is_train=False 
       )
     
+    use_cache = self.data_config.on_memory and not self.data_config.debug
     train_dataset = OMRDataset(
       data_path_list=train_data_list,
       data_length_list=train_data_length_list,
@@ -625,6 +667,7 @@ class OMRDatasetMaker(_BaseDatasetMaker):
       invert_image=self.data_config.image.invert,
       is_train=True,
       data_config=self.data_config,
+      cache_path=self._get_cache_path('train') if use_cache else None,
     )
     valid_dataset = OMRDataset(
       data_path_list=valid_data_list,
@@ -636,6 +679,7 @@ class OMRDatasetMaker(_BaseDatasetMaker):
       invert_image=self.data_config.image.invert,
       is_train=False,
       data_config=self.data_config,
+      cache_path=self._get_cache_path('valid') if use_cache else None,
     )
     
     return train_dataset, valid_dataset, None
@@ -651,6 +695,7 @@ class OMRDatasetMaker(_BaseDatasetMaker):
         is_train=augment,
       )
 
+    use_cache = self.data_config.on_memory and not debug
     split_dataset = OMRDataset(
       data_path_list=split_data_list,
       data_length_list=split_data_length_list,
@@ -661,6 +706,7 @@ class OMRDatasetMaker(_BaseDatasetMaker):
       invert_image=self.data_config.image.invert,
       is_train=augment,
       data_config=self.data_config,
+      cache_path=self._get_cache_path(split) if use_cache else None,
     )
-    
+
     return split_dataset

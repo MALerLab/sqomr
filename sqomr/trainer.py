@@ -176,7 +176,7 @@ class Trainer:
   def train_by_num_iter(self, num_iters, current_iter=0):
     generator = iter(self.train_loader)
     
-    for iter_cnt in tqdm(range(current_iter, num_iters)):
+    for iter_cnt in tqdm(range(current_iter, num_iters), dynamic_ncols=True):
       iter_cnt += 1 # 1-indexed
       self.iter_cnt = iter_cnt
       
@@ -355,14 +355,14 @@ class Trainer:
     
     return num_correct_guess
   
-  
+  @torch.inference_mode()
   def _validate_with_teacher_forcing(self, loader):
     total_validation_loss = 0
     total_num_correct_guesses = 0
     total_num_tokens = 0
     validation_metric_dict = defaultdict(float)
     
-    for batch in tqdm(loader, leave=False):
+    for batch in tqdm(loader, leave=False, dynamic_ncols=True):
       loss, logits, loss_dict = self._get_loss_pred_from_single_batch(batch)
       
       *_, target, token_mask = batch
@@ -414,6 +414,9 @@ class Trainer:
     
     num_inference_log = self.config.inference_params.n_inference_log
     
+    if num_inference_log < 1:
+      return log_dict
+    
     with open(omr_ned_metrics.output_file_path, 'r') as f:
       reader = csv.reader(f, delimiter='\t')
       header = next(reader)
@@ -427,8 +430,9 @@ class Trainer:
     
     metrics = metrics[:num_inference_log]
     for sucess, image_path, gt_path, pred_path, _, omr_ned, *_ in tqdm(
-      metrics, 
-      desc="Preparing inference logs"
+      metrics,
+      desc="Preparing inference logs",
+      dynamic_ncols=True
     ):
       data_id = get_data_id_from_image_path(
         image_path=Path(image_path),

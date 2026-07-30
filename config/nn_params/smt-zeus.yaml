@@ -1,0 +1,7 @@
+defaults:
+  - encoder_params: smt
+  - decoder_params: zeus
+
+model_type: 'smt-zeus'
+
+dropout_shared: 0.1

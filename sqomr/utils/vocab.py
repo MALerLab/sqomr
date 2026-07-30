@@ -70,6 +70,8 @@ class Vocab1d():
     elif self.num_special_tokens != num_special_tokens_from_txt:
       raise(ValueError, 'Number of special tokens in vocab file is not matched with propvided num_special_tokens.')
     
+    vocab += [ '<unk>' ]
+    
     return vocab
   
 
@@ -189,7 +191,8 @@ class LMXVocab(Vocab1d):
     encoded = []
 
     for w in words:
-      encoded.append(self.tok2idx[w])
+      idx = self.tok2idx.get(w, self.tok2idx['<unk>'])
+      encoded.append(idx)
     
     return encoded
   
@@ -268,7 +271,8 @@ class KERNVocab(LMXVocab):
     encoded = []
 
     for w in words:
-      encoded.append(self.tok2idx[w])
+      idx = self.tok2idx.get(w, self.tok2idx['<unk>'])
+      encoded.append(idx)
     
     return encoded
   
@@ -347,7 +351,8 @@ class EABCVocab(LMXVocab):
     encoded = []
 
     for w in words:
-      encoded.append(self.tok2idx[w])
+      idx = self.tok2idx.get(w, self.tok2idx['<unk>'])
+      encoded.append(idx)
     
     return encoded
   
@@ -496,7 +501,7 @@ class ABCVocab:
       'beabc': basic extended ABC with only pitch+octave combined
       'abcbpe': ABC with BPE tokenization (from LEGATO)
     """
-    if variant == 'abcbpe':
+    if 'abcbpe' in variant:
       return ABCBPEVocab(
         vocab_fn=vocab_fn, 
         num_special_tokens=num_special_tokens,

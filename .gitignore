@@ -27,3 +27,7 @@ temp/
 
 # uv
 .venv/
+
+# etc
+.eval_logs/
+.env.py
