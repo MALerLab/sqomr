@@ -23,6 +23,7 @@ Usage examples:
 """
 
 import argparse
+import os
 from pathlib import Path
 
 from omegaconf import OmegaConf
@@ -31,7 +32,9 @@ from sqomr import datasets
 
 PROJECT_ROOT = Path(__file__).parent
 METADATA_BASE = PROJECT_ROOT / 'metadata'
-DATA_DIR = '/home/dongmin/userdata/'
+DATA_DIR = os.environ.get('OSSQ_DATA_DIR')
+if DATA_DIR is None:
+    raise SystemExit("OSSQ_DATA_DIR is not set; export it to the directory containing the dataset (e.g. /home/dongmin/userdata/)")
 ALL_SPLITS = ['train', 'valid', 'test_scanned', 'test_synth']
 
 # (encoding, variant, level)

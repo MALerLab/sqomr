@@ -5,7 +5,7 @@ set -u
 GPU=$1
 shift
 
-REPO=/home/dongmin/userdata/dongmin/sqomr
+REPO="$(cd "$(dirname "$0")" && pwd)"
 cd $REPO
 export CUDA_VISIBLE_DEVICES=$GPU
 export MAX_WORKER=12

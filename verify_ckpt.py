@@ -1,5 +1,6 @@
 """Verify checkpoints from old wandb runs load cleanly into current model code."""
 import sys
+import argparse
 from pathlib import Path
 
 import torch
@@ -63,6 +64,23 @@ def check(wandb_dir_str: str):
     print(f"strict load FAILED: {type(e).__name__}: {str(e)[:200]}")
 
 
+def get_argument_parser():
+  parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument(
+    "--wandb-dir",
+    required=True,
+    nargs="+",
+    type=str,
+    help=(
+      "wandb run directories to verify, e.g. "
+      "/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260414_151926-pn1cxgih "
+      "/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260415_142308-vvrik4c6"
+    ),
+  )
+  return parser
+
+
 if __name__ == "__main__":
-  check("/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260414_151926-pn1cxgih")
-  check("/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260415_142308-vvrik4c6")
+  args = get_argument_parser().parse_args()
+  for wandb_dir in args.wandb_dir:
+    check(wandb_dir)

@@ -7,6 +7,7 @@ For each run we:
 """
 import sys
 import csv
+import argparse
 from pathlib import Path
 from collections import OrderedDict
 
@@ -18,19 +19,6 @@ from sqomr import datasets
 from sqomr.utils.train import load_config, prepare_model
 from sqomr.utils.inference import get_vocab, parse_checkpoint_arg, generate_data_loader, set_device
 
-
-RUNS = [
-  dict(
-    name="pn1cxgih (Zeus, ossq v2.4.0 bekrn partwise)",
-    wandb_dir="/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260414_151926-pn1cxgih",
-    max_length=540,
-  ),
-  dict(
-    name="vvrik4c6 (SMT, ossq v2.4.1 bekrn systemwise)",
-    wandb_dir="/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260415_142308-vvrik4c6",
-    max_length=1400,
-  ),
-]
 
 N_SAMPLES = 5
 
@@ -97,7 +85,42 @@ def build_test_subset(config, n_samples=5, split="test_scanned"):
   return ds_full
 
 
+def get_argument_parser():
+  parser = argparse.ArgumentParser(
+    description=__doc__
+  )
+  parser.add_argument(
+    "--wandb-dir",
+    required=True,
+    nargs="+",
+    type=str,
+    help=(
+      "wandb run directories to compare, in order, e.g. "
+      "/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260414_151926-pn1cxgih "
+      "/home/dongmin/userdata/dongmin/sqomr/wandb/run-20260415_142308-vvrik4c6"
+    ),
+  )
+  parser.add_argument(
+    "--max-length",
+    required=True,
+    nargs="+",
+    type=int,
+    help="max_length per run (only used for ZeusDecoder runs), matching --wandb-dir order, e.g. 540 1400",
+  )
+  return parser
+
+
 def main():
+  parser = get_argument_parser()
+  args = parser.parse_args()
+  if len(args.wandb_dir) != len(args.max_length):
+    parser.error("--wandb-dir and --max-length must have the same number of entries")
+
+  RUNS = [
+    dict(name=Path(wandb_dir).name, wandb_dir=wandb_dir, max_length=max_length)
+    for wandb_dir, max_length in zip(args.wandb_dir, args.max_length)
+  ]
+
   device = set_device()
 
   for run in RUNS:
