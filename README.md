@@ -16,6 +16,27 @@ This repository does not contains:
 
 If you want to tinker with or build upon this code, please checkout the [License](#licenses) and [Acknowledgement](#acknowledgement) sections for in-depth information.
 
+## Setup
+
+Clone this repository together with its submodules (`modules/lmxe`, `modules/omrdp`, `modules/legato`):
+
+```bash
+git clone --recursive git@github.com:MALerLab/sqomr.git
+cd sqomr
+```
+
+If you already cloned without `--recursive`, fetch the submodules with:
+
+```bash
+git submodule update --init --recursive
+```
+
+This project uses [uv](https://github.com/astral-sh/uv) for dependency management and targets the Python version pinned in `.python-version` (3.10):
+
+```bash
+uv sync
+```
+
 ## Project structure
 ```
     - sqomr/
@@ -75,6 +96,57 @@ If you want to tinker with or build upon this code, please checkout the [License
 
 The final datasets can be downloaded from the [Releases page](https://github.com/ufal/olimpic-icdar24/releases) of the original code repository.  
 For the in-depth information about the Dataset, please visit the original code repository.
+
+## Training
+
+`train_model.sh` wraps `train.py` with the [Hydra](https://hydra.cc/) config overrides used for the paper's experiments. The script does not set any defaults itself, so export the following environment variables before running it:
+
+| Variable | Hydra override | Purpose |
+|---|---|---|
+| `DATA` | `data=$DATA` | data config name under `config/data/` |
+| `DATA_DIR` | `data.data_dir=$DATA_DIR` | root directory containing the dataset |
+| `SEQ_TYPE` | `data.sequence.type=$SEQ_TYPE` | sequence encoding (e.g. `krn`, `abc`, `lmxe`) |
+| `SEQ_VARIANT` | `data.sequence.variant=$SEQ_VARIANT` | encoding variant/tokenization |
+| `MODEL_TYPE` | `nn_params=$MODEL_TYPE` | nn_params config name under `config/nn_params/` |
+| `LR` | `train_params.initial_lr=$LR` (`max_lr` is set to `${LR}5`) | learning rate |
+| `SCHEDULER` | `train_params.scheduler=$SCHEDULER` | LR scheduler |
+| `BATCH_SIZE` | `train_params.batch_size=$BATCH_SIZE` | training batch size |
+| `MAX_SEQ_LEN` | `train_params.max_sequence_length=$MAX_SEQ_LEN` | max token sequence length |
+| `N_INFERENCE_LOG` | `inference_params.n_inference_log=$N_INFERENCE_LOG` | number of systems logged at inference time |
+| `MAX_WORKERS` | `eval_params.max_workers=$MAX_WORKERS` | worker count for eval metric computation |
+| `IMG_HEIGHT` | `nn_params.encoder_params.cnn_stack.input_height=$IMG_HEIGHT` | input image height |
+| `SEED` | `general.seed=$SEED` | random seed |
+| `DATA_CONF_PREFIX`, `DATA_ALIAS`, `SEG_LEVEL` | only used to build `wandb_config.notes` | free-form labels recorded in the wandb run notes |
+
+Example:
+```bash
+DATA=ossq_v2.4.1_256_fold0 DATA_DIR=/path/to/data SEQ_TYPE=abc SEQ_VARIANT=abcbpe256 \
+MODEL_TYPE=zeus LR=0.0001 SCHEDULER=cosinelr BATCH_SIZE=64 MAX_SEQ_LEN=640 \
+N_INFERENCE_LOG=4 MAX_WORKERS=8 IMG_HEIGHT=256 SEED=0 \
+DATA_CONF_PREFIX=ossq_v2.4.1 DATA_ALIAS=ossq SEG_LEVEL=systemwise \
+bash train_model.sh
+```
+
+## Evaluation
+
+- **`eval.sh`** runs `eval.py` (OMR-NED evaluation for the Zeus/SMT models in this repo) on the `test_synth` and `test_scanned` splits of a single wandb run. Edit `EXP_DIR` at the top of the script to point at the run you want to evaluate before launching it.
+- **`run_test_evals.sh <GPU_ID> <short_run_name>:<best_iter> [...]`** looks up each `<short_run_name>` under `wandb/run-*-<short_run_name>`, then runs `eval.py` with `--checkpoint <best_iter>` on `test_scanned` and `test_synth`, logging to `.eval_logs/`.
+- **`run_valid_all.sh <GPU_ID> <short_run_name> [...]`** for each run: clears old `valid_out/`/`eval_results/`, runs validation (`eval.py --data_split valid`) on every saved checkpoint, picks the checkpoint with the lowest macro OMR-NED, then runs `test_scanned`/`test_synth` evals on that checkpoint.
+- **`eval_legato.sh`** runs `eval_legato.py` (OMR-NED evaluation against the [Legato](https://github.com/guang-yng/legato) model's predictions) over folds 0-3 for `test_synth`/`test_scanned`. It requires an `HF_TOKEN` environment variable to be set (guarded with `: "${HF_TOKEN:?...}"`). Adjust `MAX_LENGTH`, `EVAL_ONLY`, `WITH_TIME`, `BATCH_SIZE`, `MAX_WORKERS`, `DEVICE` near the top as needed; note that generation mode (`EVAL_ONLY=0`) is currently disabled in `eval_legato.py`.
+- **`inference.sh`** runs `inference.py` for ad-hoc inference on a dataset TSV outside this repo. Set the `WANDB_DIR` (wandb run dir) and `DATA_TSV` (segments TSV) environment variables before running; the script fails fast if either is unset.
+
+### Analysis tools
+
+| Script | Purpose |
+|---|---|
+| `aggregate_omr_ned.py` | Collects and aggregates OMR-NED eval results across the experiment runs listed in an `exp_list` TSV (optionally fetching results over SSH from remote hosts). |
+| `aggregate_legato_omr_ned.py` | Aggregates the per-fold `omr_ned_summary.tsv` files under `wandb/eval_legato/` into a single summary TSV. |
+| `cache_datasets.py` | Pre-builds binary dataset caches for every (encoding, variant, level, fold, split) combo so later runs load data faster. |
+| `clean_partwise_preds.py` | Strips non-first voices from partwise eval prediction `.abc` files. |
+| `recalc_valid_omr_ned.py` | Converts pre-existing `.lmxe` files in a run's `valid_out/` to `.musicxml` and recalculates OMR-NED. |
+| `rearrange_omr_ned_summary.py` | Rearranges an `omr_ned_summary_<ts>.tsv` into the per-fold/aggregate table layout used in `exp_results - ossq_summary.tsv`. |
+| `compare_inference.py` | Re-runs inference with the current code on old wandb runs' checkpoints and diffs the output against their stored predictions. |
+| `verify_ckpt.py` | Checks that old wandb runs' checkpoints load cleanly (reports missing/unexpected/shape-mismatched keys) into the current model code. |
 
 ## Licenses
 
