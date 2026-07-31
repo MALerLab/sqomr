@@ -27,7 +27,6 @@ This repository holds the model training and evaluation experiments for *"A Data
 - **[omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor)**: the preprocessing pipeline that builds every derived symbolic format from the dataset sources.
 - **[sqomr](https://github.com/MALerLab/sqomr)**: model training and evaluation experiments. *(this repository)*
 - **[lmxe](https://github.com/MALerLab/lmxe)**: the LMXE symbolic format library (derived from [OMR-Research/lmx](https://github.com/OMR-Research/lmx)).
-- **[LEGATO](https://github.com/guang-yng/legato)**: baseline OMR model used for benchmark comparison.
 
 ## Setup
 
