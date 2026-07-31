@@ -185,12 +185,12 @@ Depending on which components you use, please also cite:
 
 ```bibtex
 @inproceedings{mayer2024lmx,
-  author    = {Mayer, Ji{\v{r}}{\'\i} and Straka, Milan and Haji{\v{c}} jr., Jan and Pecina, Pavel},
-  title     = {Practical End-to-End Optical Music Recognition for Pianoform Music},
-  booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
-  year      = {2024},
-  pages     = {55--73},
-  doi       = {10.1007/978-3-031-70552-6_4},
+    title     = {Practical End-to-End Optical Music Recognition for Pianoform Music},
+    author    = {Mayer, Ji{\v{r}}{\'\i} and Straka, Milan and Haji{\v{c}} jr., Jan and Pecina, Pavel},
+    year      = 2024,
+    booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
+    pages     = {55--73},
+    doi       = {10.1007/978-3-031-70552-6_4},
 }
 ```
 
@@ -198,20 +198,20 @@ Depending on which components you use, please also cite:
 
 ```bibtex
 @inproceedings{gotham_openscore_2023,
-	address = {Milan Italy},
-	title = {The “{OpenScore} {String} {Quartet}” {Corpus}},
-	copyright = {All rights reserved},
-	isbn = {9798400708336},
-	url = {https://dl.acm.org/doi/10.1145/3625135.3625155},
-	doi = {10.1145/3625135.3625155},
-	language = {en},
-	urldate = {2023-11-16},
-	booktitle = {Proceedings of the 10th {International} {Conference} on {Digital} {Libraries} for {Musicology}},
-	publisher = {ACM},
-	author = {Gotham, Mark R. H. and Redbond, Maureen and Bower, Bruno and Jonas, Peter},
-	month = nov,
-	year = {2023},
-	pages = {49--57},
+    title     = {The “{OpenScore} {String} {Quartet}” {Corpus}},
+    author    = {Mark R. H. Gotham and Maureen Redbond and Bruno Bower and Peter Jonas},
+    year      = 2023,
+    booktitle = {Proceedings of the 10th {International} {Conference} on {Digital} {Libraries} for {Musicology}},
+    pages     = {49--57},
+    publisher = {ACM},
+    address   = {Milan Italy},
+    copyright = {All rights reserved},
+    isbn      = {9798400708336},
+    language  = {en},
+    urldate   = {2023-11-16},
+    month     = nov,
+    doi       = {10.1145/3625135.3625155},
+    url       = {https://dl.acm.org/doi/10.1145/3625135.3625155},
 }
 ```
 
@@ -219,12 +219,12 @@ Depending on which components you use, please also cite:
 
 ```bibtex
 @inproceedings{riosvila2024smt,
-  author    = {Ríos-Vila, Antonio and Calvo-Zaragoza, Jorge and Paquet, Thierry},
-  title     = {Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription},
-  booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
-  year      = {2024},
-  pages     = {20--37},
-  doi       = {10.1007/978-3-031-70552-6_2},
+    title     = {Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription},
+    author    = {Ríos-Vila, Antonio and Calvo-Zaragoza, Jorge and Paquet, Thierry},
+    year      = 2024,
+    booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
+    pages     = {20--37},
+    doi       = {10.1007/978-3-031-70552-6_2},
 }
 ```
 
@@ -232,11 +232,11 @@ Depending on which components you use, please also cite:
 
 ```bibtex
 @inproceedings{yang2026legato,
-      title={LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR},
-      author={Guang Yang and Victoria Ebert and Nazif Tamer and Brian Siyuan Zheng and Luiza Pozzobon and Noah A. Smith},
-      year={2026},
-      booktitle={International Conference on Learning Representations (ICLR)},
-      url={https://arxiv.org/abs/2506.19065},
+    title     = {LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR},
+    author    = {Guang Yang and Victoria Ebert and Nazif Tamer and Brian Siyuan Zheng and Luiza Pozzobon and Noah A. Smith},
+    year      = 2026,
+    booktitle = {International Conference on Learning Representations (ICLR)},
+    url       = {https://arxiv.org/abs/2506.19065},
 }
 ```
 
