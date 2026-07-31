@@ -1,0 +1,5 @@
+# Set these to your own Weights & Biases account before training with
+# `general.log=True` (see train_model.sh / train_model_debug.sh).
+project: sqomr
+entity: <your-wandb-entity>
+notes: ''

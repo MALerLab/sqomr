@@ -112,8 +112,6 @@ Architecture is selected via the `MODEL_TYPE` variable (`nn_params=$MODEL_TYPE`,
 - **`smt`** — custom implementation of the [Sheet Music Transformer (SMT)](https://github.com/antoniorv6/SMT) encoder/decoder.
 - **`smt-zeus`** / **`zeus-smt`** — hybrid configs pairing one model's encoder with the other's decoder (`sqomr/model_zoo.py` looks up the encoder/decoder class named in each config's `encoder_params.name`/`decoder_params.name`).
 
-The [LEGATO](https://github.com/guang-yng/legato) model (vendored as the `modules/legato` submodule) is evaluated as an external baseline via `eval_legato.sh`/`eval_legato.py`, not trained in this repo — see [Evaluation](#evaluation).
-
 ## Data access
 
 This repo does not vendor the dataset. Get the OSSQ dataset one of two ways:
@@ -121,12 +119,9 @@ This repo does not vendor the dataset. Get the OSSQ dataset one of two ways:
 - Download the prebuilt release from Zenodo <!-- TODO: Zenodo DOI --> and/or Hugging Face <!-- TODO: Hugging Face dataset link --> (links pending).
 - Regenerate it from the source annotations in [ossq-omr](https://github.com/MALerLab/ossq-omr) with the [omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) (`omrdp`, vendored here as `modules/omrdp`).
 
-The scripts locate the data through env vars that both point at the root directory containing the dataset directories (matching the `data_dir` field in each `config/data/<name>.yaml`):
+The data is located through the `DATA_DIR` env var — consumed by [`train_model.sh`](#training) and passed through as the `data.data_dir` Hydra override (matching the `data_dir` field in each `config/data/<name>.yaml`).
 
-- `DATA_DIR` — consumed by [`train_model.sh`](#training) and passed through as the `data.data_dir` Hydra override.
-- `OSSQ_DATA_DIR` — read directly by `cache_datasets.py` for the same purpose when pre-building dataset caches.
-
-Per-split segment CSVs and vocabularies are tracked in this repo under `metadata/<dataset name>/` (see [Project structure](#project-structure)); only the underlying page images are expected to live under `DATA_DIR`/`OSSQ_DATA_DIR`.
+Per-split segment CSVs and vocabularies are tracked in this repo under `metadata/<dataset name>/` (see [Project structure](#project-structure)); only the underlying page images are expected to live under `DATA_DIR`. Dataset caches (`.pt` files under each metadata dir's `cache/`) are built automatically on first use when `data.on_memory=True`; no separate pre-building step is required.
 
 ## Training
 
@@ -161,25 +156,13 @@ bash train_model.sh
 ## Evaluation
 
 - **`eval.sh`** runs `eval.py` (OMR-NED evaluation for the Zeus/SMT models in this repo) on the `test_synth` and `test_scanned` splits of a single wandb run. Edit `EXP_DIR` at the top of the script to point at the run you want to evaluate before launching it.
-- **`run_test_evals.sh <GPU_ID> <short_run_name>:<best_iter> [...]`** looks up each `<short_run_name>` under `wandb/run-*-<short_run_name>`, then runs `eval.py` with `--checkpoint <best_iter>` on `test_scanned` and `test_synth`, logging to `.eval_logs/`.
-- **`run_valid_all.sh <GPU_ID> <short_run_name> [...]`** for each run: clears old `valid_out/`/`eval_results/`, runs validation (`eval.py --data_split valid`) on every saved checkpoint, picks the checkpoint with the lowest macro OMR-NED, then runs `test_scanned`/`test_synth` evals on that checkpoint.
-- **`eval_legato.sh`** runs `eval_legato.py` (OMR-NED evaluation against the [Legato](https://github.com/guang-yng/legato) model's predictions) over folds 0-3 for `test_synth`/`test_scanned`. It requires an `HF_TOKEN` environment variable to be set (guarded with `: "${HF_TOKEN:?...}"`). Adjust `MAX_LENGTH`, `EVAL_ONLY`, `WITH_TIME`, `BATCH_SIZE`, `MAX_WORKERS`, `DEVICE` near the top as needed; note that generation mode (`EVAL_ONLY=0`) is currently disabled in `eval_legato.py`.
-
-  The full development history and results of the LEGATO comparative study are preserved on the [`ossq-v2.4.0-legato`](https://github.com/MALerLab/sqomr/tree/ossq-v2.4.0-legato) branch, for readers who want to dig into that work.
 - **`inference.sh`** runs `inference.py` for ad-hoc inference on a dataset TSV outside this repo. Set the `WANDB_DIR` (wandb run dir) and `DATA_TSV` (segments TSV) environment variables before running; the script fails fast if either is unset.
+
+The comparative evaluation of the [LEGATO](https://github.com/guang-yng/legato) model (`modules/legato`) as an external baseline, along with its full development history and results, is preserved on the [`ossq-v2.4.0-legato`](https://github.com/MALerLab/sqomr/tree/ossq-v2.4.0-legato) branch, for readers who want to dig into that work.
 
 ### Analysis tools
 
-| Script | Purpose |
-|---|---|
-| `aggregate_omr_ned.py` | Collects and aggregates OMR-NED eval results across the experiment runs listed in an `exp_list` TSV (optionally fetching results over SSH from remote hosts). |
-| `aggregate_legato_omr_ned.py` | Aggregates the per-fold `omr_ned_summary.tsv` files under `wandb/eval_legato/` into a single summary TSV. |
-| `cache_datasets.py` | Pre-builds binary dataset caches for every (encoding, variant, level, fold, split) combo so later runs load data faster. |
-| `clean_partwise_preds.py` | Strips non-first voices from partwise eval prediction `.abc` files. |
-| `recalc_valid_omr_ned.py` | Converts pre-existing `.lmxe` files in a run's `valid_out/` to `.musicxml` and recalculates OMR-NED. |
-| `rearrange_omr_ned_summary.py` | Rearranges an `omr_ned_summary_<ts>.tsv` into the per-fold/aggregate table layout used in `exp_results - ossq_summary.tsv`. |
-| `compare_inference.py` | Re-runs inference with the current code on old wandb runs' checkpoints and diffs the output against their stored predictions. |
-| `verify_ckpt.py` | Checks that old wandb runs' checkpoints load cleanly (reports missing/unexpected/shape-mismatched keys) into the current model code. |
+`verify_ckpt.py` checks that old wandb runs' checkpoints load cleanly (reports missing/unexpected/shape-mismatched keys) into the current model code.
 
 ## Citation
 
@@ -195,7 +178,7 @@ If you use this repository, please cite the paper it accompanies:
 }
 ```
 
-If you use the LEGATO baseline evaluated here (`modules/legato`, see [Evaluation](#evaluation)), please also cite:
+If you use the LEGATO baseline (`modules/legato`; its comparative evaluation is documented in [Evaluation](#evaluation)), please also cite:
 
 ```bibtex
 @misc{yang2025legatolargescaleendtoendgeneralizable,
