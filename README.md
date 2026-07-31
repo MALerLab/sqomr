@@ -1,4 +1,4 @@
-# A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores
+# Benchmark for Optical Music Recognition of String Quartet Scores
 
 This is the **experiments repository** for the paper:
 > **A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores**<br>
