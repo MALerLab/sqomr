@@ -1,8 +1,10 @@
 # Comparative Study on Optical Music Recognition of String Quartet Scores
 
-This is the official code repository for the following Paper:
-> **WIP OMR PAPER**
-> https://do.not.exist/woring-on-progress-paper
+This is the **experiments repository** for the paper:
+> **[WIP] A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores**
+> MALer Lab, Sogang University
+
+It holds the model training/evaluation code and configs used to run the OMR benchmarks reported in the paper. This is one component of a larger project; the recommended entry point for the full picture (dataset, preprocessing pipeline, symbolic format libraries, and baselines) is the umbrella repository: **[MALerLab/string-quartet-omr-benchmark](https://github.com/MALerLab/string-quartet-omr-benchmark)**.
 
 This repository contains:
 1. Training and inference scripts for the the following models:
@@ -11,10 +13,21 @@ This repository contains:
 1. PyTorch implementation of image augmentation methods proposed in the [Mayer et al. (2024)](https://link.springer.com/chapter/10.1007/978-3-031-70552-6_4)
 
 This repository does not contains:
-1. Training and Test datasets. The final datasets can be downloaded from the [Releases page]() of this repository.
+1. Training and Test datasets — see [Data access](#data-access).
 1. Preprocessing scripts for the datasets. For your reference, the preprocessing scripts are available in the [MALerLab/omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor)
 
 If you want to tinker with or build upon this code, please checkout the [License](#licenses) and [Acknowledgement](#acknowledgement) sections for in-depth information.
+
+## Related repositories
+
+| Repository | Role | License | Branch |
+|---|---|---|---|
+| [MALerLab/string-quartet-omr-benchmark](https://github.com/MALerLab/string-quartet-omr-benchmark) | Umbrella entry point for the project (not yet public) | — | — |
+| [MALerLab/sqomr](https://github.com/MALerLab/sqomr) (this repo) | Model training/eval experiments | MIT | `omr-dev` |
+| [MALerLab/open-score-string-quartets](https://github.com/MALerLab/open-score-string-quartets) | OSSQ dataset (git history = auditable MuseScore annotations; bulk derived files on Zenodo + Hugging Face) | CC0 | — |
+| [MALerLab/omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) | Preprocessing pipeline (`omrdp`, vendored here as `modules/omrdp`) | MIT | `ossq-v2.4.0` |
+| [MALerLab/lmxe](https://github.com/MALerLab/lmxe) | LMXE symbolic format library (vendored here as `modules/lmxe`) | MIT | `v0.2.0` |
+| [guang-yng/legato](https://github.com/guang-yng/legato) | LEGATO baseline (vendored here as `modules/legato`, submodule) | MIT (see [Licenses](#licenses)) | pinned @ `179c228` |
 
 ## Setup
 
@@ -92,10 +105,29 @@ uv sync
 ```
 
 
-## Datasets
+## Models
 
-The final datasets can be downloaded from the [Releases page](https://github.com/ufal/olimpic-icdar24/releases) of the original code repository.  
-For the in-depth information about the Dataset, please visit the original code repository.
+Architecture is selected via the `MODEL_TYPE` variable (`nn_params=$MODEL_TYPE`, see [Training](#training)), which picks an encoder/decoder pair from `config/nn_params/`:
+
+- **`zeus`** — PyTorch implementation of the [Zeus](https://github.com/ufal/olimpic-icdar24) encoder/decoder.
+- **`smt`** — custom implementation of the [Sheet Music Transformer (SMT)](https://github.com/antoniorv6/SMT) encoder/decoder.
+- **`smt-zeus`** / **`zeus-smt`** — hybrid configs pairing one model's encoder with the other's decoder (`sqomr/model_zoo.py` looks up the encoder/decoder class named in each config's `encoder_params.name`/`decoder_params.name`).
+
+The [LEGATO](https://github.com/guang-yng/legato) model (vendored as the `modules/legato` submodule) is evaluated as an external baseline via `eval_legato.sh`/`eval_legato.py`, not trained in this repo — see [Evaluation](#evaluation).
+
+## Data access
+
+This repo does not vendor the dataset. Get **OSSQ v2.4.1** (the version used for the paper's experiments) one of two ways:
+
+- Download the prebuilt release from Zenodo <!-- TODO: Zenodo DOI --> and/or Hugging Face <!-- TODO: Hugging Face dataset link --> (links pending).
+- Regenerate it from the source annotations in [open-score-string-quartets](https://github.com/MALerLab/open-score-string-quartets) with the [omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) (`omrdp`, vendored here as `modules/omrdp`).
+
+The scripts locate the data through env vars that both point at the root directory containing the dataset directories (matching the `data_dir` field in each `config/data/<name>.yaml`):
+
+- `DATA_DIR` — consumed by [`train_model.sh`](#training) and passed through as the `data.data_dir` Hydra override.
+- `OSSQ_DATA_DIR` — read directly by `cache_datasets.py` for the same purpose when pre-building dataset caches.
+
+Per-split segment CSVs and vocabularies are tracked in this repo under `metadata/<dataset name>/` (see [Project structure](#project-structure)); only the underlying page images are expected to live under `DATA_DIR`/`OSSQ_DATA_DIR`.
 
 ## Training
 
@@ -150,7 +182,58 @@ bash train_model.sh
 | `compare_inference.py` | Re-runs inference with the current code on old wandb runs' checkpoints and diffs the output against their stored predictions. |
 | `verify_ckpt.py` | Checks that old wandb runs' checkpoints load cleanly (reports missing/unexpected/shape-mismatched keys) into the current model code. |
 
+## Branches
+
+- **`omr-dev`** — the release branch (this branch), described by this README.
+- **`ossq-v2.4.0-sori`** — preserves the granular development history behind this release.
+- **`ossq-v2.4.0-legato`** — the LEGATO comparative study; see [Evaluation](#evaluation) above.
+
+## Citation
+
+If you use this repository, please cite the paper it accompanies:
+
+<!-- TODO: placeholder — update once the paper has a public preprint/DOI -->
+```bibtex
+@misc{malerlab2026sqomr,
+  title  = {A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores},
+  author = {{MALer Lab, Sogang University}},
+  year   = {2026},
+  note   = {Preprint pending},
+}
+```
+
+If you use the LEGATO baseline evaluated here (`modules/legato`, see [Evaluation](#evaluation)), please also cite:
+
+```bibtex
+@misc{yang2025legatolargescaleendtoendgeneralizable,
+      title={LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR},
+      author={Guang Yang and Victoria Ebert and Nazif Tamer and Brian Siyuan Zheng and Luiza Pozzobon and Noah A. Smith},
+      year={2025},
+      eprint={2506.19065},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2506.19065},
+}
+```
+
+If you use the LMX linearizer or format (see `modules/lmxe`), please cite the upstream paper (also listed as [1] under [References](#references)):
+
+```bibtex
+@inproceedings{mayer2024lmx,
+  author    = {Mayer, Ji{\v{r}}{\'\i} and Straka, Milan and Haji{\v{c}} jr., Jan and Pecina, Pavel},
+  title     = {Practical End-to-End Optical Music Recognition for Pianoform Music},
+  booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
+  year      = {2024},
+  pages     = {55--73},
+  doi       = {10.1007/978-3-031-70552-6_4},
+}
+```
+
 ## Licenses
+
+Source code in this repository is available under the [MIT license](LICENSE).
+
+Vendored submodules carry their own licenses (see [Related repositories](#related-repositories)). Notably, the `modules/legato` submodule (LEGATO baseline) is MIT-licensed overall, except `utils/abc2xml.py` within it, which is licensed under LGPL-3.0 (see `modules/legato/LICENSE.md`).
 
 Datasets are available under CC BY-SA license.
 
@@ -159,8 +242,6 @@ Datasets are available under CC BY-SA license.
 - GrandStaff-LMX (only the added `.lmx` and `.musicxml` files)
 
 The trained Zeus model is available under CC BY-SA license (available for download in the releases page).
-
-Source code in this repository is available under the MIT license.
 
 
 ## Acknowledgement
