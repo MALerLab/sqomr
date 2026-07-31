@@ -30,7 +30,7 @@ This repository holds the model training and evaluation experiments for *"A Data
 
 ## Setup
 
-Clone this repository together with its submodules (`modules/lmxe`, `modules/omrdp`, `modules/legato`):
+Clone this repository together with its submodules (`modules/lmxe`, `modules/omrdp`):
 
 ```bash
 git clone --recursive git@github.com:MALerLab/sqomr.git
@@ -158,7 +158,7 @@ bash train_model.sh
 - **`eval.sh`** runs `eval.py` (OMR-NED evaluation for the Zeus/SMT models in this repo) on the `test_synth` and `test_scanned` splits of a single wandb run. Edit `EXP_DIR` at the top of the script to point at the run you want to evaluate before launching it.
 - **`inference.sh`** runs `inference.py` for ad-hoc inference on a dataset TSV outside this repo. Set the `WANDB_DIR` (wandb run dir) and `DATA_TSV` (segments TSV) environment variables before running; the script fails fast if either is unset.
 
-The comparative evaluation of the [LEGATO](https://github.com/guang-yng/legato) model (`modules/legato`) as an external baseline, along with its full development history and results, is preserved on the [`ossq-v2.4.0-legato`](https://github.com/MALerLab/sqomr/tree/ossq-v2.4.0-legato) branch, for readers who want to dig into that work.
+The comparative evaluation of the [LEGATO](https://github.com/guang-yng/legato) model as an external baseline, along with its full development history and results, is preserved on the [`ossq-v2.4.0-legato`](https://github.com/MALerLab/sqomr/tree/ossq-v2.4.0-legato) branch, for readers who want to dig into that work.
 
 ### Analysis tools
 
@@ -178,7 +178,7 @@ If you use this repository, please cite the paper it accompanies:
 }
 ```
 
-If you use the LEGATO baseline (`modules/legato`; its comparative evaluation is documented in [Evaluation](#evaluation)), please also cite:
+If you use the LEGATO baseline (its comparative evaluation is documented in [Evaluation](#evaluation)), please also cite:
 
 ```bibtex
 @misc{yang2025legatolargescaleendtoendgeneralizable,
@@ -209,7 +209,7 @@ If you use the LMX linearizer or format (see `modules/lmxe`), please cite the up
 
 Source code in this repository is available under the [MIT license](LICENSE).
 
-Vendored submodules carry their own licenses (see [Part of the String Quartet OMR Benchmark](#part-of-the-string-quartet-omr-benchmark)). Notably, the `modules/legato` submodule (LEGATO baseline) is MIT-licensed overall, except `utils/abc2xml.py` within it, which is licensed under LGPL-3.0 (see `modules/legato/LICENSE.md`).
+Vendored submodules carry their own licenses (see [Part of the String Quartet OMR Benchmark](#part-of-the-string-quartet-omr-benchmark)).
 
 Datasets are available under CC BY-SA license.
 
