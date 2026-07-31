@@ -244,20 +244,28 @@ Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transforme
 **DOI:** https://doi.org/10.1007/978-3-031-70552-6_2<br>
 **GitHub:** https://github.com/antoniorv6/SMT
 
+```bibtex
+@inproceedings{riosvila2024smt,
+  author    = {Ríos-Vila, Antonio and Calvo-Zaragoza, Jorge and Paquet, Thierry},
+  title     = {Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription},
+  booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
+  year      = {2024},
+  pages     = {20--37},
+  doi       = {10.1007/978-3-031-70552-6_2},
+}
+```
+
 **If you use the LEGATO baseline evaluated here (`modules/legato`, see [Evaluation](#evaluation)) or its baseline numbers**, please also cite:
 
-Guang Yang, Victoria Ebert, Nazif Tamer, Brian Siyuan Zheng, Luiza Pozzobon, Noah A. Smith. LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR. *arXiv preprint arXiv:2506.19065*, 2025.<br>
-**arXiv:** https://arxiv.org/abs/2506.19065<br>
+Guang Yang, Victoria Ebert, Nazif Tamer, Brian Siyuan Zheng, Luiza Pozzobon, Noah A. Smith. LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR. *International Conference on Learning Representations (ICLR), 2026.*<br>
 **GitHub:** https://github.com/guang-yng/legato
 
 ```bibtex
-@misc{yang2025legatolargescaleendtoendgeneralizable,
+@inproceedings{yang2026legato,
       title={LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR},
       author={Guang Yang and Victoria Ebert and Nazif Tamer and Brian Siyuan Zheng and Luiza Pozzobon and Noah A. Smith},
-      year={2025},
-      eprint={2506.19065},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV},
+      year={2026},
+      booktitle={International Conference on Learning Representations (ICLR)},
       url={https://arxiv.org/abs/2506.19065},
 }
 ```
