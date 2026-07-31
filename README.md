@@ -181,10 +181,6 @@ Depending on which components you use, please also cite:
 
 **If you use LMXE (the LMX linearizer/format, see `modules/lmxe`), the PyTorch implementation of the Zeus model, or the Zeus baseline numbers**, please cite:
 
-Jiří Mayer, Milan Straka, Jan Hajič jr., Pavel Pecina. Practical End-to-End Optical Music Recognition for Pianoform Music. *18th International Conference on Document Analysis and Recognition, ICDAR 2024.* Athens, Greece, August 30 - September 4, pp. 55-73, 2024.<br>
-**DOI:** https://doi.org/10.1007/978-3-031-70552-6_4<br>
-**GitHub:** https://github.com/ufal/olimpic-icdar24
-
 ```bibtex
 @inproceedings{mayer2024lmx,
   author    = {Mayer, Ji{\v{r}}{\'\i} and Straka, Milan and Haji{\v{c}} jr., Jan and Pecina, Pavel},
@@ -197,10 +193,6 @@ Jiří Mayer, Milan Straka, Jan Hajič jr., Pavel Pecina. Practical End-to-End O
 ```
 
 **If you use the OSSQ-OMR dataset**, please also cite the OpenScore String Quartets corpus it is built from:
-
-Mark Gotham, Maureen Redbond, Bruno Bower, Peter Jonas. The “OpenScore String Quartet” Corpus. *10th International Conference on Digital Libraries for Musicology, DLfM 2023.* Milan, Italy, November, pp. 49-57, 2023.<br>
-**DOI:** https://doi.org/10.1145/3625135.3625155<br>
-**GitHub:** https://github.com/OpenScore/StringQuartets
 
 ```bibtex
 @inproceedings{gotham_openscore_2023,
@@ -223,10 +215,6 @@ Mark Gotham, Maureen Redbond, Bruno Bower, Peter Jonas. The “OpenScore String 
 
 **If you use the SMT baseline numbers**, please cite:
 
-Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription. *18th International Conference on Document Analysis and Recognition, ICDAR 2024.* Athens, Greece, August 30 - September 4, pp. 20-37, 2024.<br>
-**DOI:** https://doi.org/10.1007/978-3-031-70552-6_2<br>
-**GitHub:** https://github.com/antoniorv6/SMT
-
 ```bibtex
 @inproceedings{riosvila2024smt,
   author    = {Ríos-Vila, Antonio and Calvo-Zaragoza, Jorge and Paquet, Thierry},
@@ -239,9 +227,6 @@ Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transforme
 ```
 
 **If you use the LEGATO baseline (its comparative evaluation is documented in [Evaluation](#evaluation)) or its baseline numbers**, please also cite:
-
-Guang Yang, Victoria Ebert, Nazif Tamer, Brian Siyuan Zheng, Luiza Pozzobon, Noah A. Smith. LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR. *International Conference on Learning Representations (ICLR), 2026.*<br>
-**GitHub:** https://github.com/guang-yng/legato
 
 ```bibtex
 @inproceedings{yang2026legato,
