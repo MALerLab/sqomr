@@ -247,8 +247,8 @@ If you use LMXE, the PyTorch implementation of the Zeus model, or the Zeus basel
 **DOI:** https://doi.org/10.1145/3625135.3625155<br>
 **GitHub:** https://github.com/OpenScore/StringQuartets
 
-\[3\] Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription. *arXiv preprint arXiv:2402.07596*, 2024.<br>
-**arXiv:** https://arxiv.org/abs/2402.07596<br>
+\[3\] Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription. *18th International Conference on Document Analysis and Recognition, ICDAR 2024.* Athens, Greece, August 30 - September 4, pp. 20-37, 2024.<br>
+**DOI:** https://doi.org/10.1007/978-3-031-70552-6_2<br>
 **GitHub:** https://github.com/antoniorv6/SMT
 
 \[4\] Guang Yang, Victoria Ebert, Nazif Tamer, Brian Siyuan Zheng, Luiza Pozzobon, Noah A. Smith. LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR. *arXiv preprint arXiv:2506.19065*, 2025.<br>
