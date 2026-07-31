@@ -185,13 +185,33 @@ bash train_model.sh
 
 If you use this repository, please cite the paper it accompanies:
 
-<!-- TODO: placeholder — update once the paper has a public preprint/DOI -->
 ```bibtex
-@misc{malerlab2026sqomr,
-  title  = {A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores},
-  author = {{MALer Lab, Sogang University}},
-  year   = {2026},
-  note   = {Preprint pending},
+@inproceedings{Kim2026sqomrbench,
+    title     = {A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores},
+    author    = {Dongmin Kim and Brian Liu and Jose J. Valero-Mas and Dasaem Jeong},
+    year      = 2026,
+    booktitle = {Proceedings of the 27th International Society for Music Information Retrieval Conference (ISMIR)},
+}
+```
+
+If you use the OSSQ dataset, please also cite the OpenScore String Quartets corpus it is built from (also listed as [2] under [References](#references)):
+
+```bibtex
+@inproceedings{gotham_openscore_2023,
+	address = {Milan Italy},
+	title = {The “{OpenScore} {String} {Quartet}” {Corpus}},
+	copyright = {All rights reserved},
+	isbn = {9798400708336},
+	url = {https://dl.acm.org/doi/10.1145/3625135.3625155},
+	doi = {10.1145/3625135.3625155},
+	language = {en},
+	urldate = {2023-11-16},
+	booktitle = {Proceedings of the 10th {International} {Conference} on {Digital} {Libraries} for {Musicology}},
+	publisher = {ACM},
+	author = {Gotham, Mark R. H. and Redbond, Maureen and Bower, Bruno and Jonas, Peter},
+	month = nov,
+	year = {2023},
+	pages = {49--57},
 }
 ```
 
@@ -228,14 +248,6 @@ Source code in this repository is available under the [MIT license](LICENSE).
 
 Vendored submodules carry their own licenses (see [Part of the String Quartet OMR Benchmark](#part-of-the-string-quartet-omr-benchmark)). Notably, the `modules/legato` submodule (LEGATO baseline) is MIT-licensed overall, except `utils/abc2xml.py` within it, which is licensed under LGPL-3.0 (see `modules/legato/LICENSE.md`).
 
-Datasets are available under CC BY-SA license.
-
-- OLiMPiC synthetic
-- OLiMPiC scanned
-- GrandStaff-LMX (only the added `.lmx` and `.musicxml` files)
-
-The trained Zeus model is available under CC BY-SA license (available for download in the releases page).
-
 
 ## Acknowledgement
 
@@ -248,9 +260,9 @@ If you publish material based on the LMX linearizer or the LMX data, we request 
 **DOI:** https://doi.org/10.1007/978-3-031-70552-6_4<br>
 **GitHub:** https://github.com/ufal/olimpic-icdar24
 
-\[2\] Mark Gotham, Robert Haigh, Petr Jonas. The OpenScore Lieder Corpus. *Music Encoding Conference.* Online, July 19-22, pp. 131-136, 2022.<br>
-**DOI:** https://doi.org/10.17613/1my2-dm23<br>
-**GitHub:** https://github.com/OpenScore/Lieder
+\[2\] Mark Gotham, Maureen Redbond, Bruno Bower, Peter Jonas. The “OpenScore String Quartet” Corpus. *10th International Conference on Digital Libraries for Musicology, DLfM 2023.* Milan, Italy, November, pp. 49-57, 2023.<br>
+**DOI:** https://doi.org/10.1145/3625135.3625155<br>
+**GitHub:** https://github.com/OpenScore/StringQuartets
 
 \[3\] Antonio Ríos-Villa, David Rizo, José M. Iñesta, Jorge Calvo-Zaragoza. End-to-end optical music recognition for pianoform sheet music. *International Journal on Document Analysis and Recognition, IJDAR* vol. **26**, pp. 347-362, (2023)<br>
 **DOI:** https://doi.org/10.1007/s10032-023-00432-z<br>
