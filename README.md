@@ -18,16 +18,16 @@ This repository does not contains:
 
 If you want to tinker with or build upon this code, please checkout the [License](#licenses) and [Acknowledgement](#acknowledgement) sections for in-depth information.
 
-## Related repositories
+## Part of the String Quartet OMR Benchmark
 
-| Repository | Role | License | Branch |
-|---|---|---|---|
-| [MALerLab/string-quartet-omr-benchmark](https://github.com/MALerLab/string-quartet-omr-benchmark) | Umbrella entry point for the project (not yet public) | — | — |
-| [MALerLab/sqomr](https://github.com/MALerLab/sqomr) (this repo) | Model training/eval experiments | MIT | `omr-dev` |
-| [MALerLab/ossq-omr](https://github.com/MALerLab/ossq-omr) | OSSQ dataset (git history = auditable MuseScore annotations; bulk derived files on Zenodo + Hugging Face) | CC0 | — |
-| [MALerLab/omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) | Preprocessing pipeline (`omrdp`, vendored here as `modules/omrdp`) | MIT | `ossq-v2.4.0` |
-| [MALerLab/lmxe](https://github.com/MALerLab/lmxe) | LMXE symbolic format library (vendored here as `modules/lmxe`) | MIT | `v0.2.0` |
-| [guang-yng/legato](https://github.com/guang-yng/legato) | LEGATO baseline (vendored here as `modules/legato`, submodule) | MIT (see [Licenses](#licenses)) | pinned @ `179c228` |
+This repository holds the model training and evaluation experiments for *"A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores"* (MALer Lab, Sogang University).
+
+- **[string-quartet-omr-benchmark](https://github.com/MALerLab/string-quartet-omr-benchmark)**: umbrella entry point for the paper and the full repository constellation.
+- **[ossq-omr](https://github.com/MALerLab/ossq-omr)**: the OSSQ dataset — MuseScore/MusicXML annotation sources and their revision history.
+- **[omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor)**: the preprocessing pipeline that builds every derived symbolic format from the dataset sources.
+- **[sqomr](https://github.com/MALerLab/sqomr)**: model training and evaluation experiments. *(this repository)*
+- **[lmxe](https://github.com/MALerLab/lmxe)**: the LMXE symbolic format library (derived from [OMR-Research/lmx](https://github.com/OMR-Research/lmx)).
+- **[LEGATO](https://github.com/guang-yng/legato)**: baseline OMR model used for benchmark comparison.
 
 ## Setup
 
@@ -117,7 +117,7 @@ The [LEGATO](https://github.com/guang-yng/legato) model (vendored as the `module
 
 ## Data access
 
-This repo does not vendor the dataset. Get **OSSQ v2.4.1** (the version used for the paper's experiments) one of two ways:
+This repo does not vendor the dataset. Get the OSSQ dataset one of two ways:
 
 - Download the prebuilt release from Zenodo <!-- TODO: Zenodo DOI --> and/or Hugging Face <!-- TODO: Hugging Face dataset link --> (links pending).
 - Regenerate it from the source annotations in [ossq-omr](https://github.com/MALerLab/ossq-omr) with the [omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) (`omrdp`, vendored here as `modules/omrdp`).
@@ -182,12 +182,6 @@ bash train_model.sh
 | `compare_inference.py` | Re-runs inference with the current code on old wandb runs' checkpoints and diffs the output against their stored predictions. |
 | `verify_ckpt.py` | Checks that old wandb runs' checkpoints load cleanly (reports missing/unexpected/shape-mismatched keys) into the current model code. |
 
-## Branches
-
-- **`omr-dev`** — the release branch (this branch), described by this README.
-- **`ossq-v2.4.0-sori`** — preserves the granular development history behind this release.
-- **`ossq-v2.4.0-legato`** — the LEGATO comparative study; see [Evaluation](#evaluation) above.
-
 ## Citation
 
 If you use this repository, please cite the paper it accompanies:
@@ -233,7 +227,7 @@ If you use the LMX linearizer or format (see `modules/lmxe`), please cite the up
 
 Source code in this repository is available under the [MIT license](LICENSE).
 
-Vendored submodules carry their own licenses (see [Related repositories](#related-repositories)). Notably, the `modules/legato` submodule (LEGATO baseline) is MIT-licensed overall, except `utils/abc2xml.py` within it, which is licensed under LGPL-3.0 (see `modules/legato/LICENSE.md`).
+Vendored submodules carry their own licenses (see [Part of the String Quartet OMR Benchmark](#part-of-the-string-quartet-omr-benchmark)). Notably, the `modules/legato` submodule (LEGATO baseline) is MIT-licensed overall, except `utils/abc2xml.py` within it, which is licensed under LGPL-3.0 (see `modules/legato/LICENSE.md`).
 
 Datasets are available under CC BY-SA license.
 
