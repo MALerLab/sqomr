@@ -168,13 +168,12 @@ The comparative evaluation of the [LEGATO](https://github.com/guang-yng/legato) 
 
 If you use this repository, please cite the paper it accompanies:
 
-<!-- TODO: placeholder — update once the paper has a public preprint/DOI -->
 ```bibtex
-@misc{malerlab2026sqomr,
-  title  = {A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores},
-  author = {{MALer Lab, Sogang University}},
-  year   = {2026},
-  note   = {Preprint pending},
+@inproceedings{Kim2026sqomrbench,
+    title     = {A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores},
+    author    = {Dongmin Kim and Brian Liu and Jose J. Valero-Mas and Dasaem Jeong},
+    year      = 2026,
+    booktitle = {Proceedings of the 27th International Society for Music Information Retrieval Conference (ISMIR)},
 }
 ```
 
