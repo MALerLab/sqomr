@@ -1,4 +1,4 @@
-data_dir: /home/dongmin/userdata/ # path to the directory containing the dataset directories
+data_dir: ??? # REQUIRED: path to the directory containing the dataset directories
 metadata_dirname: comp_ossq_v2.2.1_unique_vocabs_256 # name of the directory containing the metadata files. should be in <sqomr>/metadata/
 
 dataset: OMRDatasetMaker

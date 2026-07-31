@@ -1,4 +1,4 @@
-data_dir: /home/dongmin/userdata/
+data_dir: ???
 metadata_dirname: comp_ossq_v2.4.1_unique_vocabs_256_fold3_partwise
 alias: ossq_v2.4.1_256
 
