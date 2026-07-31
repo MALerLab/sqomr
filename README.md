@@ -23,7 +23,7 @@ If you want to tinker with or build upon this code, please checkout the [License
 This repository holds the model training and evaluation experiments for *"A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores"* (MALer Lab, Sogang University).
 
 - **[string-quartet-omr-benchmark](https://github.com/MALerLab/string-quartet-omr-benchmark)**: umbrella entry point for the paper and the full repository constellation.
-- **[ossq-omr](https://github.com/MALerLab/ossq-omr)**: the OSSQ dataset — MuseScore/MusicXML annotation sources and their revision history.
+- **[ossq-omr](https://github.com/MALerLab/ossq-omr)**: the OSSQ-OMR dataset — MuseScore/MusicXML annotation sources and their revision history.
 - **[omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor)**: the preprocessing pipeline that builds every derived symbolic format from the dataset sources.
 - **[sqomr](https://github.com/MALerLab/sqomr)**: model training and evaluation experiments. *(this repository)*
 - **[lmxe](https://github.com/MALerLab/lmxe)**: the LMXE symbolic format library (derived from [OMR-Research/lmx](https://github.com/OMR-Research/lmx)).
@@ -116,7 +116,7 @@ The [LEGATO](https://github.com/guang-yng/legato) model (vendored as the `module
 
 ## Data access
 
-This repo does not vendor the dataset. Get the OSSQ dataset one of two ways:
+This repo does not vendor the dataset. Get the OSSQ-OMR dataset one of two ways:
 
 - Download the prebuilt release from Zenodo <!-- TODO: Zenodo DOI --> and/or Hugging Face <!-- TODO: Hugging Face dataset link --> (links pending).
 - Regenerate it from the source annotations in [ossq-omr](https://github.com/MALerLab/ossq-omr) with the [omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) (`omrdp`, vendored here as `modules/omrdp`).
@@ -194,7 +194,7 @@ If you use this repository, please cite the paper it accompanies:
 }
 ```
 
-If you use the OSSQ dataset, please also cite the OpenScore String Quartets corpus it is built from (also listed as [2] under [References](#references)):
+If you use the OSSQ-OMR dataset, please also cite the OpenScore String Quartets corpus it is built from (also listed as [2] under [References](#references)):
 
 ```bibtex
 @inproceedings{gotham_openscore_2023,
@@ -251,7 +251,7 @@ Vendored submodules carry their own licenses (see [Part of the String Quartet OM
 
 ## Acknowledgement
 
-If you publish material based on the LMX linearizer or the LMX data, we request you to include a reference to paper \[1\]. If you use the OLiMPiC dataset, you should also include a reference to the OpenScore Lieder corpus \[2\]. If you use the GrandStaff-LMX dataset, you should include a reference to the GradStaff dataset \[3\].
+If you use LMXE, the PyTorch implementation of the Zeus model, or the Zeus baseline numbers, please cite \[1\]. If you use the OSSQ-OMR dataset, please cite the OpenScore String Quartets paper \[2\]. If you use the SMT baseline numbers, please cite \[3\]. If you use the LEGATO baseline numbers, please cite \[4\].
 
 
 ## References
@@ -264,6 +264,10 @@ If you publish material based on the LMX linearizer or the LMX data, we request 
 **DOI:** https://doi.org/10.1145/3625135.3625155<br>
 **GitHub:** https://github.com/OpenScore/StringQuartets
 
-\[3\] Antonio Ríos-Villa, David Rizo, José M. Iñesta, Jorge Calvo-Zaragoza. End-to-end optical music recognition for pianoform sheet music. *International Journal on Document Analysis and Recognition, IJDAR* vol. **26**, pp. 347-362, (2023)<br>
-**DOI:** https://doi.org/10.1007/s10032-023-00432-z<br>
-**GitHub:** https://github.com/multiscore/e2e-pianoform
+\[3\] Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription. *arXiv preprint arXiv:2402.07596*, 2024.<br>
+**arXiv:** https://arxiv.org/abs/2402.07596<br>
+**GitHub:** https://github.com/antoniorv6/SMT
+
+\[4\] Guang Yang, Victoria Ebert, Nazif Tamer, Brian Siyuan Zheng, Luiza Pozzobon, Noah A. Smith. LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR. *arXiv preprint arXiv:2506.19065*, 2025.<br>
+**arXiv:** https://arxiv.org/abs/2506.19065<br>
+**GitHub:** https://github.com/guang-yng/legato
