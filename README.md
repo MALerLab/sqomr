@@ -24,7 +24,7 @@ If you want to tinker with or build upon this code, please checkout the [License
 |---|---|---|---|
 | [MALerLab/string-quartet-omr-benchmark](https://github.com/MALerLab/string-quartet-omr-benchmark) | Umbrella entry point for the project (not yet public) | — | — |
 | [MALerLab/sqomr](https://github.com/MALerLab/sqomr) (this repo) | Model training/eval experiments | MIT | `omr-dev` |
-| [MALerLab/open-score-string-quartets](https://github.com/MALerLab/open-score-string-quartets) | OSSQ dataset (git history = auditable MuseScore annotations; bulk derived files on Zenodo + Hugging Face) | CC0 | — |
+| [MALerLab/ossq-omr](https://github.com/MALerLab/ossq-omr) | OSSQ dataset (git history = auditable MuseScore annotations; bulk derived files on Zenodo + Hugging Face) | CC0 | — |
 | [MALerLab/omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) | Preprocessing pipeline (`omrdp`, vendored here as `modules/omrdp`) | MIT | `ossq-v2.4.0` |
 | [MALerLab/lmxe](https://github.com/MALerLab/lmxe) | LMXE symbolic format library (vendored here as `modules/lmxe`) | MIT | `v0.2.0` |
 | [guang-yng/legato](https://github.com/guang-yng/legato) | LEGATO baseline (vendored here as `modules/legato`, submodule) | MIT (see [Licenses](#licenses)) | pinned @ `179c228` |
@@ -120,7 +120,7 @@ The [LEGATO](https://github.com/guang-yng/legato) model (vendored as the `module
 This repo does not vendor the dataset. Get **OSSQ v2.4.1** (the version used for the paper's experiments) one of two ways:
 
 - Download the prebuilt release from Zenodo <!-- TODO: Zenodo DOI --> and/or Hugging Face <!-- TODO: Hugging Face dataset link --> (links pending).
-- Regenerate it from the source annotations in [open-score-string-quartets](https://github.com/MALerLab/open-score-string-quartets) with the [omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) (`omrdp`, vendored here as `modules/omrdp`).
+- Regenerate it from the source annotations in [ossq-omr](https://github.com/MALerLab/ossq-omr) with the [omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) (`omrdp`, vendored here as `modules/omrdp`).
 
 The scripts locate the data through env vars that both point at the root directory containing the dataset directories (matching the `data_dir` field in each `config/data/<name>.yaml`):
 
