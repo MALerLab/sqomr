@@ -16,7 +16,7 @@ This repository does not contains:
 1. Training and Test datasets — see [Data access](#data-access).
 1. Preprocessing scripts for the datasets. For your reference, the preprocessing scripts are available in the [MALerLab/omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor)
 
-If you want to tinker with or build upon this code, please checkout the [License](#licenses) and [Acknowledgement](#acknowledgement) sections for in-depth information.
+If you want to tinker with or build upon this code, please checkout the [License](#licenses) and [Citation](#citation) sections for in-depth information.
 
 ## Part of the String Quartet OMR Benchmark
 
@@ -166,7 +166,7 @@ The comparative evaluation of the [LEGATO](https://github.com/guang-yng/legato) 
 
 ## Citation
 
-If you use this repository, please cite the paper it accompanies:
+If you use this benchmark, please cite:
 
 ```bibtex
 @inproceedings{Kim2026sqomrbench,
@@ -177,7 +177,30 @@ If you use this repository, please cite the paper it accompanies:
 }
 ```
 
-If you use the OSSQ-OMR dataset, please also cite the OpenScore String Quartets corpus it is built from (also listed as [2] under [References](#references)):
+Depending on which components you use, please also cite:
+
+**If you use LMXE (the LMX linearizer/format, see `modules/lmxe`), the PyTorch implementation of the Zeus model, or the Zeus baseline numbers**, please cite:
+
+Jiří Mayer, Milan Straka, Jan Hajič jr., Pavel Pecina. Practical End-to-End Optical Music Recognition for Pianoform Music. *18th International Conference on Document Analysis and Recognition, ICDAR 2024.* Athens, Greece, August 30 - September 4, pp. 55-73, 2024.<br>
+**DOI:** https://doi.org/10.1007/978-3-031-70552-6_4<br>
+**GitHub:** https://github.com/ufal/olimpic-icdar24
+
+```bibtex
+@inproceedings{mayer2024lmx,
+  author    = {Mayer, Ji{\v{r}}{\'\i} and Straka, Milan and Haji{\v{c}} jr., Jan and Pecina, Pavel},
+  title     = {Practical End-to-End Optical Music Recognition for Pianoform Music},
+  booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
+  year      = {2024},
+  pages     = {55--73},
+  doi       = {10.1007/978-3-031-70552-6_4},
+}
+```
+
+**If you use the OSSQ-OMR dataset**, please also cite the OpenScore String Quartets corpus it is built from:
+
+Mark Gotham, Maureen Redbond, Bruno Bower, Peter Jonas. The “OpenScore String Quartet” Corpus. *10th International Conference on Digital Libraries for Musicology, DLfM 2023.* Milan, Italy, November, pp. 49-57, 2023.<br>
+**DOI:** https://doi.org/10.1145/3625135.3625155<br>
+**GitHub:** https://github.com/OpenScore/StringQuartets
 
 ```bibtex
 @inproceedings{gotham_openscore_2023,
@@ -198,7 +221,17 @@ If you use the OSSQ-OMR dataset, please also cite the OpenScore String Quartets 
 }
 ```
 
-If you use the LEGATO baseline (its comparative evaluation is documented in [Evaluation](#evaluation)), please also cite:
+**If you use the SMT baseline numbers**, please cite:
+
+Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription. *18th International Conference on Document Analysis and Recognition, ICDAR 2024.* Athens, Greece, August 30 - September 4, pp. 20-37, 2024.<br>
+**DOI:** https://doi.org/10.1007/978-3-031-70552-6_2<br>
+**GitHub:** https://github.com/antoniorv6/SMT
+
+**If you use the LEGATO baseline (its comparative evaluation is documented in [Evaluation](#evaluation)) or its baseline numbers**, please also cite:
+
+Guang Yang, Victoria Ebert, Nazif Tamer, Brian Siyuan Zheng, Luiza Pozzobon, Noah A. Smith. LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR. *arXiv preprint arXiv:2506.19065*, 2025.<br>
+**arXiv:** https://arxiv.org/abs/2506.19065<br>
+**GitHub:** https://github.com/guang-yng/legato
 
 ```bibtex
 @misc{yang2025legatolargescaleendtoendgeneralizable,
@@ -212,45 +245,8 @@ If you use the LEGATO baseline (its comparative evaluation is documented in [Eva
 }
 ```
 
-If you use the LMX linearizer or format (see `modules/lmxe`), please cite the upstream paper (also listed as [1] under [References](#references)):
-
-```bibtex
-@inproceedings{mayer2024lmx,
-  author    = {Mayer, Ji{\v{r}}{\'\i} and Straka, Milan and Haji{\v{c}} jr., Jan and Pecina, Pavel},
-  title     = {Practical End-to-End Optical Music Recognition for Pianoform Music},
-  booktitle = {18th International Conference on Document Analysis and Recognition (ICDAR 2024)},
-  year      = {2024},
-  pages     = {55--73},
-  doi       = {10.1007/978-3-031-70552-6_4},
-}
-```
-
 ## Licenses
 
 Source code in this repository is available under the [MIT license](LICENSE).
 
 Vendored submodules carry their own licenses (see [Part of the String Quartet OMR Benchmark](#part-of-the-string-quartet-omr-benchmark)).
-
-
-## Acknowledgement
-
-If you use LMXE, the PyTorch implementation of the Zeus model, or the Zeus baseline numbers, please cite \[1\]. If you use the OSSQ-OMR dataset, please cite the OpenScore String Quartets paper \[2\]. If you use the SMT baseline numbers, please cite \[3\]. If you use the LEGATO baseline numbers, please cite \[4\].
-
-
-## References
-
-\[1\] Jiří Mayer, Milan Straka, Jan Hajič jr., Pavel Pecina. Practical End-to-End Optical Music Recognition for Pianoform Music. *18th International Conference on Document Analysis and Recognition, ICDAR 2024.* Athens, Greece, August 30 - September 4, pp. 55-73, 2024.<br>
-**DOI:** https://doi.org/10.1007/978-3-031-70552-6_4<br>
-**GitHub:** https://github.com/ufal/olimpic-icdar24
-
-\[2\] Mark Gotham, Maureen Redbond, Bruno Bower, Peter Jonas. The “OpenScore String Quartet” Corpus. *10th International Conference on Digital Libraries for Musicology, DLfM 2023.* Milan, Italy, November, pp. 49-57, 2023.<br>
-**DOI:** https://doi.org/10.1145/3625135.3625155<br>
-**GitHub:** https://github.com/OpenScore/StringQuartets
-
-\[3\] Antonio Ríos-Vila, Jorge Calvo-Zaragoza, Thierry Paquet. Sheet Music Transformer: End-To-End Optical Music Recognition Beyond Monophonic Transcription. *18th International Conference on Document Analysis and Recognition, ICDAR 2024.* Athens, Greece, August 30 - September 4, pp. 20-37, 2024.<br>
-**DOI:** https://doi.org/10.1007/978-3-031-70552-6_2<br>
-**GitHub:** https://github.com/antoniorv6/SMT
-
-\[4\] Guang Yang, Victoria Ebert, Nazif Tamer, Brian Siyuan Zheng, Luiza Pozzobon, Noah A. Smith. LEGATO: Large-scale End-to-end Generalizable Approach to Typeset OMR. *arXiv preprint arXiv:2506.19065*, 2025.<br>
-**arXiv:** https://arxiv.org/abs/2506.19065<br>
-**GitHub:** https://github.com/guang-yng/legato
