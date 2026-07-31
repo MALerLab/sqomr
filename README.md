@@ -1,8 +1,10 @@
-# Comparative Study on Optical Music Recognition of String Quartet Scores
+# A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores
 
 This is the **experiments repository** for the paper:
-> **[WIP] A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores**
+> **A Dataset and Benchmark for Optical Music Recognition of String Quartet Scores**
+> Dongmin Kim, Brian Liu, Jose J. Valero-Mas, Dasaem Jeong
 > MALer Lab, Sogang University
+> *Proceedings of the 27th International Society for Music Information Retrieval Conference (ISMIR), 2026*
 
 It holds the model training/evaluation code and configs used to run the OMR benchmarks reported in the paper. This is one component of a larger project; the recommended entry point for the full picture (dataset, preprocessing pipeline, symbolic format libraries, and baselines) is the umbrella repository: **[MALerLab/string-quartet-omr-benchmark](https://github.com/MALerLab/string-quartet-omr-benchmark)**.
 
