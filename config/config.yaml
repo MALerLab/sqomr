@@ -1,0 +1,61 @@
+defaults:
+  - nn_params: zeus
+  - data: ossq_v2.4.1_256.yaml
+  - wandb_config: sqomr
+
+use_ddp: False
+use_fp16: True
+
+train_params:
+  pretrained_weights: null
+
+  world_size: 0
+  device: 'cuda'
+  batch_size: 64
+  num_iter: 100000 # absolute iteration number
+  num_iter_per_train_log: 10
+  num_iter_per_validation: 1000 # absolute iteration number
+  # as cycle number, which is multiplied by num_iter_per_validation_tf to get absolute iteration number
+  num_cycle_per_validation_infer: 5 # as cycle count
+  num_cycle_per_checkpoint: 10 # as cycle count
+
+  # metric to select best checkpoint
+  # { 'omr_ned', 'validation_loss', 'validation_acc' }
+  best_model_metric: 'omr_ned'
+
+  # Gradient Accumulation
+  # 1: no accumulation
+  # n>1: accumulate gradients for n batches
+  num_batch_per_iter: 1
+
+  max_sequence_length: 700
+
+  grad_clip: 1.0
+
+  scheduler: cosinelr # 'cosineannealingwarmuprestarts', 'not-using'
+  initial_lr: 0.0001
+  max_lr: 0.00015
+  decay_step_rate: 0.8 # means it will reach its lowest point at decay_step_rate * total_num_iter
+  warmup_steps: 2000
+  gamma: 0.6
+
+inference_params:
+  # number of systems to infer,
+  n_inference_log: 4
+
+eval_params:
+  max_workers: 8
+
+
+general:
+  seed: 0
+  num_workers: 4
+  prefetch_factor: 1
+  wandb_dir: ''
+  debug: False
+  log: False
+  log_times: False
+  eval_last: True
+  save_attn_plot: True 
+  log_train_metric: True 
+  save_dir: 'runs/'

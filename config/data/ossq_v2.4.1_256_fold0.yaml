@@ -1,0 +1,29 @@
+data_dir: ???
+metadata_dirname: comp_ossq_v2.4.1_unique_vocabs_256_fold0
+alias: ossq_v2.4.1_256
+
+dataset: OMRDatasetMaker
+on_memory: True
+bucket:
+  use_bucket: False
+  class_name: ImageSequenceBucketSampler # ImageSequenceBucketSampler or AudioBucketSampler
+  n_buckets: 10 # [min, max, step]
+
+collator: ImageSequenceCollator
+
+sample_ratio: [ [13480, 1] ]
+
+debug: false
+debug_len: 1000
+
+image:
+  height: 0 # 0 means original height
+  augment: True
+  invert: False
+  pad_value: 1
+
+sequence:
+  type: 'lmxe' # 'lmxe' or 'krn' or 'abc'
+  level: 'systemwise' # 'systemwise' or 'partwise'
+  variant: 'lmxe'
+  num_special_tokens: 2 

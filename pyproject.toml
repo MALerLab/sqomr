@@ -1,12 +1,13 @@
 [project]
-name = "zeus-omr-pytorch"
+name = "sqomr"
 version = "0.1.0"
 requires-python = "==3.10.*"
 dependencies = [
-    "torch==2.3.1",
+    "torch>=2.4",
     "torchvision",
     "torchaudio",
     "x-transformers==1.37.8",
+    "transformers",
     "numpy==2.0.2",
     "scikit-learn==1.5.2",
     "pandas==2.2.3",
@@ -27,9 +28,10 @@ dependencies = [
     "strictyaml",
     "yapf",
     "ipywidgets",
-    "music21>=9.7",
-    "converter21>=3.5",
-    "musicdiff",
+    "music21>=9.9.1",
+    "converter21>=4.0.1",
+    "musicdiff==5.2.0",
+    "tokenizers>=0.22.2",
 ]
 
 [tool.uv.sources]
@@ -39,5 +41,5 @@ torchaudio = { index = "pytorch" }
 
 [[tool.uv.index]]
 name = "pytorch"
-url = "https://download.pytorch.org/whl/cu118"
+url = "https://download.pytorch.org/whl/cu130"
 explicit = true

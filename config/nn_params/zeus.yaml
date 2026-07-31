@@ -1,0 +1,7 @@
+defaults:
+  - encoder_params: zeus
+  - decoder_params: zeus
+
+model_type: 'zeus'
+
+dropout_shared: 0.1
