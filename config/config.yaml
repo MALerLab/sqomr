@@ -1,6 +1,6 @@
 defaults:
   - nn_params: zeus
-  - data: ossq_zeus_v2.3.0_256.yaml
+  - data: ossq_v2.4.1_256.yaml
   - wandb_config: sqomr
 
 use_ddp: False
