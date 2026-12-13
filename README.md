@@ -117,7 +117,7 @@ Architecture is selected via the `MODEL_TYPE` variable (`nn_params=$MODEL_TYPE`,
 
 This repo does not vendor the dataset. Get the OSSQ-OMR dataset one of two ways:
 
-- Download the prebuilt release from Zenodo <!-- TODO: Zenodo DOI --> and/or Hugging Face <!-- TODO: Hugging Face dataset link --> (links pending).
+- Download the prebuilt release from Zenodo <!-- TODO: Zenodo DOI --> (link pending) and/or Hugging Face ([MALer-Lab/ossq-omr](https://huggingface.co/datasets/MALer-Lab/ossq-omr)).
 - Regenerate it from the source annotations in [ossq-omr](https://github.com/MALerLab/ossq-omr) with the [omr-data-preprocessor](https://github.com/MALerLab/omr-data-preprocessor) (`omrdp`, vendored here as `modules/omrdp`).
 
 The data is located through the `DATA_DIR` env var — consumed by [`train_model.sh`](#training) and passed through as the `data.data_dir` Hydra override. The `data_dir` field in each `config/data/<name>.yaml` ships as `???` (Hydra's mandatory-value marker), so a run that does not supply a path fails immediately with `MissingMandatoryValue: Missing mandatory value: data.data_dir` rather than silently reading from the wrong place. Either set `DATA_DIR`, override `data.data_dir=/path/to/data` on the command line, or fill the field in the config you use.
