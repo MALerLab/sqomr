@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import csv
+import re
 from tqdm import tqdm
 
 import torch
@@ -90,22 +91,30 @@ def parse_checkpoint_arg(
   wandb_dir:Path, 
   checkpoint:str|int='latest',
   best_model_metric:str='omr_ned'
-) -> tuple[Path,int]:
+) -> tuple[Path,int|str]:
   checkpoint_dir = wandb_dir / 'files' / 'checkpoints'
   glob_checkpoints = lambda ptr: checkpoint_dir.glob(ptr)
   
+  def iteration_checkpoints():
+    for path in glob_checkpoints('iter*.pt'):
+      match = re.fullmatch(r'iter([0-9]+)(?:_.+)?', path.stem)
+      if match and path.is_file():
+        yield int(match.group(1)), path
+
   if checkpoint == 'last':
-    pt_path = checkpoint_dir / f'{checkpoint}.pt'
-    if not pt_path.exists():
-      checkpoint = 'latest' # fallback to 'latest' if 'last' checkpoint not found
+    pt_path = checkpoint_dir / 'last.pt'
+    if pt_path.is_file():
+      return pt_path, checkpoint
+    checkpoint = 'latest' # fallback to 'latest' if 'last' checkpoint not found
 
   if checkpoint == 'latest':
-    # load latest checkpoint
-    pt_path = glob_checkpoints('*.pt')
-    pt_path = sorted(pt_path, key=lambda x:int(x.stem.split('_')[0].replace('iter', '')))
-    pt_path = list(pt_path)[-1] # largest iteration
-    checkpoint = int(pt_path.stem.split('_')[0].replace('iter', ''))
-  
+    # Only numbered checkpoints represent iterations; best.pt and last.pt
+    # are aliases written by the trainer, not iteration numbers.
+    candidates = list(iteration_checkpoints())
+    if not candidates:
+      raise ValueError(f"No iteration checkpoints found in {checkpoint_dir}")
+    checkpoint, pt_path = max(candidates, key=lambda item: (item[0], item[1].name))
+
   elif checkpoint == 'best':
     pt_path = checkpoint_dir / f'{checkpoint}.pt'
     
@@ -140,14 +149,14 @@ def parse_checkpoint_arg(
   
   else:
     checkpoint = int(checkpoint)
-    pt_path = glob_checkpoints(f'iter{checkpoint}_loss*.pt')
-    pt_path = list(pt_path)
-    
-    if len(pt_path) < 0 or len(pt_path) > 1:
+    pt_paths = [path for iteration, path in iteration_checkpoints()
+                if iteration == checkpoint]
+    if not pt_paths:
       raise ValueError(f"Checkpoint iter{checkpoint} not found")
-    
-    pt_path = pt_path[0]
-  
+    if len(pt_paths) > 1:
+      raise ValueError(f"Multiple checkpoints found for iter{checkpoint}")
+    pt_path = pt_paths[0]
+
   return pt_path, checkpoint
 
 
